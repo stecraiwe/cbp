@@ -1,0 +1,128 @@
+/* ActiveMatch – course detail page, booking form, reviews */
+(() => {
+'use strict';
+const AM = window.AM, { $, $$, esc, t, tn, ic } = AM, state = AM.state;
+
+function sessionsTable(c) {
+  const dates = [...(c.dates || [])].sort();
+  return `<div class="table-responsive"><table class="table dates-table align-middle"><thead><tr><th>${t('date')}</th><th>${t('time')}</th><th>${t('places')}</th></tr></thead><tbody>${dates.map(d => {
+    const past = d < AM.today(), free = AM.freeSpots(c, d), cap = +c.capacity || 0, booked = AM.bookedCount(c.id, d), pct = cap ? Math.round(booked / cap * 100) : 0;
+    return `<tr class="${past ? 'past' : ''}"><td>${esc(AM.fmtLong(d))}</td><td class="num">${esc(AM.timeRange(c) || '—')}</td><td class="booked-cell">${past ? `<span class="badge text-bg-secondary">${t('past')}</span>` : `<span class="${free === 0 ? 'avail full' : free <= 3 ? 'avail low' : 'avail'}">${free === 0 ? t('fullyBooked') : tn('placesLeft', free)}</span><progress class="meter ${free === 0 ? 'full' : free <= 3 ? 'low' : ''}" max="100" value="${pct}" aria-hidden="true"></progress>`}</td></tr>`;
+  }).join('')}</tbody></table></div>`;
+}
+
+function reviewsBlock(c) {
+  const list = [...AM.reviewsFor(c.id)].sort((a, b) => b.created - a.created), u = AM.current(), r = AM.ratingOf(c.id);
+  const mine = u && list.find(x => x.user === u.id);
+  const form = AM.canReview(c) ? `<form id="review-form" class="panel mb-3" data-course="${esc(c.id)}"><h3 class="h6">${mine ? t('editYourReview') : t('writeReview')}</h3>
+      <div class="mb-2"><label class="form-label" for="f-rating">${t('rating')}</label><select class="form-select mw-26" id="f-rating" name="rating">${[5, 4, 3, 2, 1].map(n => `<option value="${n}" ${mine?.rating === n ? 'selected' : ''}>${'★'.repeat(n)}${'☆'.repeat(5 - n)} (${n})</option>`).join('')}</select></div>
+      <div class="mb-2"><label class="form-label" for="f-text">${t('yourExperience')}</label><textarea class="form-control" id="f-text" name="text" rows="3" maxlength="600">${esc(mine?.text || '')}</textarea></div>
+      <button class="btn btn-primary btn-sm" type="submit">${mine ? t('save') : t('publishReview')}</button>${mine ? ` <button type="button" class="btn btn-outline-danger btn-sm" data-act="del-review" data-id="${esc(mine.id)}">${t('delete')}</button>` : ''}</form>` : '';
+  return `<section><h2>${t('reviews')} ${r.n ? `<span class="count-text">${AM.stars(r.avg, r.n)}</span>` : ''}</h2>${form}${list.length ? list.map(x => `<article class="review"><div class="d-flex justify-content-between flex-wrap gap-1"><strong>${esc(x.authorName)}</strong><span class="muted small">${esc(AM.fmtDate(new Date(x.created).toISOString().slice(0, 10)))}</span></div>${AM.stars(x.rating, 1, false)}${x.text ? `<p class="mb-0 mt-1">${esc(x.text)}</p>` : ''}</article>`).join('') : `<p class="muted">${t('noReviews')}${AM.current() && !AM.canReview(c) ? ' ' + t('reviewHint') : ''}</p>`}</section>`;
+}
+
+function bookPanel(c) {
+  const u = AM.current(), dates = AM.bookableDates(c);
+  const head = `<div class="book-head"><div class="price-big">${(+c.price) === 0 ? t('freeOfCharge') : esc(AM.money(c.price))}</div>${(+c.price) === 0 ? '' : `<div class="per">${c.priceType === 'lump' ? t('lumpLong') : t('perLong')}</div>`}</div>`;
+  const wrap = body => `<div class="book-panel" id="booking">${head}<div class="book-body pt-3">${body}</div></div>`;
+  if (AM.isOwner(c)) return wrap(`<p class="booked-note">${ic('check')} ${t('yourCourse')}</p><div class="d-grid gap-2"><a class="btn btn-primary" href="#/edit/${esc(c.id)}">${ic('edit')} ${t('editCourse')}</a><a class="btn btn-outline-secondary" href="#/attendees/${esc(c.id)}">${ic('users')} ${t('participantsView')}</a></div>`);
+  if (u && u.role === 'provider') return wrap(`<p class="booked-note">${ic('user')} ${t('providersCannotBook')}</p>`);
+  if (!AM.upcomingDates(c).length) return wrap(`<p class="booked-note">${ic('clock')} ${t('ended')}</p>`);
+  if (!u) { AM.returnTo = `#/course/${c.id}`; return wrap(`<p class="booked-note">${ic('user')} ${t('loginToBook')}</p><div class="d-grid gap-2"><a class="btn btn-primary" href="#/login">${t('login')}</a><a class="btn btn-outline-secondary" href="#/register">${t('register')}</a></div>`); }
+  if (!dates.length) return wrap(`<p class="booked-note">${ic('clock')} ${t('fullyBooked')}</p>`);
+  const coord = u.role === 'coordinator', maxC = coord ? Math.max(1, Math.max(...dates.map(d => AM.freeSpots(c, d)))) : 1;
+  return `<div class="book-panel" id="booking">${head}<form id="booking-form" class="book-form" data-course="${esc(c.id)}" novalidate>
+    <div class="book-body pt-3">
+      <fieldset class="datepick"><legend class="form-label">${t('selectDates')}</legend>${dates.map(d => `<label class="dateopt"><input type="checkbox" name="dates" value="${d}"><span class="dateopt-main"><span class="dateopt-top"><strong>${esc(AM.fmtLong(d))}</strong></span><span class="dateopt-sub"><span>${esc(AM.timeRange(c))}</span><span>${tn('placesLeft', AM.freeSpots(c, d))}</span></span></span></label>`).join('')}</fieldset>
+      ${coord ? `<div class="mb-3"><label class="form-label" for="f-count">${t('participants')}</label><input class="form-control" id="f-count" type="number" name="count" min="1" max="${maxC}" value="1" inputmode="numeric"><div class="form-text">${t('maxPerDate', { n: maxC })}</div></div>` : '<input type="hidden" name="count" value="1">'}
+      <div class="mb-3"><div class="form-label">${coord ? t('attendeeNames') : t('yourName')}</div><div class="participant-list" id="names"></div></div>
+      <div class="mb-3"><label class="form-label" for="f-phone">${t('phone')} <span class="muted fw-normal">(${t('optional')})</span></label><input class="form-control" id="f-phone" name="phone" type="tel" value="${esc(u.phone || '')}" autocomplete="tel"></div>
+      <div class="mb-3"><label class="form-label" for="f-note">${t('noteToProvider')} <span class="muted fw-normal">(${t('optional')})</span></label><textarea class="form-control" id="f-note" name="note" rows="2" maxlength="400"></textarea><div class="form-text">${t('noHealthData')}</div></div>
+      <label class="form-check"><input class="form-check-input" type="checkbox" name="terms" required><span class="form-check-label">${t('acceptTerms')} <a href="#/terms" target="_blank">${t('terms')}</a></span></label>
+    </div>
+    <div class="book-foot"><div class="book-total"><span>${t('total')}</span><strong class="price-big" id="total">${esc(AM.money(0))}</strong></div><button class="btn btn-primary w-100" type="submit">${t('book')}</button><p class="policy">${t('cancelPolicy')}</p></div></form></div>`;
+}
+
+function html({ id }) {
+  const c = AM.courseById(id);
+  if (!c || (c.status === 'draft' && !AM.isOwner(c))) return AM.pageHead(t('details')) + AM.empty(t('notFound'), 'search', `<a class="btn btn-primary btn-sm" href="#/search">${t('backToSearch')}</a>`);
+  const r = AM.ratingOf(c.id), p = AM.userById(c.owner), nb = AM.nextBookable(c);
+  const facts = [
+    `<li>${ic('pin')}<span>${esc(c.location)}${c.venue ? ' · ' + esc(c.venue) : ''}</span></li>`,
+    `<li>${ic('clock')}<span>${esc(AM.timeRange(c))} · ${t('minutes', { n: c.duration })}</span></li>`,
+    c.accessible ? `<li>${ic('accessible')}<span>${t('accessible')}</span></li>` : '',
+    `<li>${AM.stars(r.avg, r.n)}</li>`
+  ].join('');
+  return `<div class="detail-page"><div class="crumbs"><a href="#/search">${t('search')}</a>${ic('right')}<a href="#/provider/${esc(c.owner)}">${esc(p?.name || '')}</a>${ic('right')}<span>${esc(c.title)}</span></div>
+  <div class="detail"><div>
+    <div class="detail-head"><div class="d-flex flex-wrap gap-2 align-items-center">${c.status === 'draft' ? `<span class="badge text-bg-warning">${t('draft')}</span>` : ''}${AM.tags(c.categories)}</div><h1>${esc(c.title)}</h1><ul class="facts">${facts}</ul>
+      <div class="d-flex flex-wrap gap-2 mb-3">${AM.favBtn('course', c.id, '', true)}<button type="button" class="btn btn-outline-secondary" data-act="copylink">${ic('copy')} ${t('copyLink')}</button>${nb ? `<button type="button" class="btn btn-outline-secondary" data-act="ics-course" data-id="${esc(c.id)}">${ic('calendar')} ${t('addToCalendar')}</button>` : ''}</div></div>
+    ${AM.gallery(c, c.title)}
+    <section><h2>${t('aboutCourse')}</h2><p class="pre-line">${esc(c.description)}</p></section>
+    <section><h2>${t('dates')}</h2>${sessionsTable(c)}</section>
+    <section><h2>${t('provider')}</h2><div class="panel d-flex gap-3 align-items-center flex-wrap"><img class="prov-thumb" src="${esc(AM.coverOf(p || { id: 'x' }))}" alt=""><div class="flex-grow-1"><a class="fw-bold" href="#/provider/${esc(c.owner)}">${esc(p?.name || '')}</a><div class="muted small">${esc(p?.address || '')}</div>${AM.stars(AM.providerRating(c.owner).avg, AM.providerRating(c.owner).n)}</div><div class="d-flex gap-2 flex-wrap"><a class="btn btn-outline-secondary btn-sm" href="#/provider/${esc(c.owner)}">${t('viewProfile')}</a><a class="btn btn-outline-secondary btn-sm" href="mailto:${esc(p?.contactEmail || p?.email || '')}?subject=${encodeURIComponent(c.title)}">${ic('mail')} ${t('contactProvider')}</a></div></div></section>
+    ${reviewsBlock(c)}
+  </div><aside>${bookPanel(c)}</aside></div>
+  ${(!AM.isOwner(c) && AM.upcomingDates(c).length && (!AM.current() || AM.current().role !== 'provider')) ? `<div class="book-cta"><div><strong>${(+c.price) === 0 ? t('freeOfCharge') : esc(AM.money(c.price))}</strong> <span class="muted small">${c.priceType === 'lump' ? t('lump') : t('per')}</span></div><button type="button" class="btn btn-primary" data-scroll="#booking">${t('book')}</button></div>` : ''}</div>`;
+}
+
+function mount({ id }) {
+  const c = AM.courseById(id); if (!c) return;
+  const form = $('#booking-form');
+  if (form) {
+    const u = AM.current(), coord = u.role === 'coordinator', names = $('#names');
+    const dates = () => $$('[name=dates]:checked', form).map(x => x.value);
+    const count = () => Math.max(1, Math.min(+form.count.value || 1, coord ? +form.count.max || 1 : 1));
+    const sync = () => {
+      const n = count(), old = $$('input', names).map(i => i.value);
+      names.innerHTML = Array.from({ length: n }, (_, i) => `<input class="form-control" name="name" required autocomplete="${i === 0 && !coord ? 'name' : 'off'}" aria-label="${esc(t('attendee'))} ${i + 1}" placeholder="${esc(t('attendee'))} ${i + 1}" value="${esc(old[i] ?? (i === 0 && !coord ? u.name : ''))}">`).join('');
+      total();
+    };
+    const total = () => { $('#total').textContent = AM.money(AM.totalFor(c, count(), dates().length)); };
+    form.addEventListener('input', e => { if (e.target.name === 'count') sync(); });
+    form.addEventListener('change', e => { if (e.target.name === 'dates' || e.target.name === 'count') { e.target.name === 'count' ? sync() : total(); } });
+    form.addEventListener('submit', e => { e.preventDefault(); submitBooking(c, form, count, dates); });
+    sync();
+  }
+  const rf = $('#review-form'); if (rf) rf.addEventListener('submit', e => {
+    e.preventDefault(); const u = AM.current(), d = Object.fromEntries(new FormData(rf));
+    let r = state.reviews.find(x => x.courseId === c.id && x.user === u.id);
+    const data = { rating: Math.min(5, Math.max(1, +d.rating || 5)), text: String(d.text || '').trim().slice(0, 600) };
+    if (r) Object.assign(r, data, { created: Date.now() }); else state.reviews.push({ id: AM.uid(), courseId: c.id, user: u.id, authorName: u.name.split(/\s+/).map((w, i) => i ? w[0] + '.' : w).join(' '), created: Date.now(), ...data });
+    AM.save(); AM.notify(t('reviewSaved')); AM.render(true);
+  });
+}
+
+function submitBooking(c, form, count, dates) {
+  const u = AM.current(), ds = dates(), n = count(), names = $$('[name=name]', form).map(i => i.value.trim()).filter(Boolean);
+  const fresh = AM.courseById(c.id);
+  if (!ds.length) return AM.notify(t('dateRequired'), 'error');
+  if (names.length !== n) return AM.notify(t('namesRequired', { n }), 'error');
+  if (ds.some(d => !AM.isDateStr(d) || AM.freeSpots(fresh, d) < n)) return AM.notify(t('capacityError'), 'error');
+  if (!form.terms.checked) return AM.notify(t('termsRequired'), 'error');
+  const b = { id: AM.uid(), ref: AM.refCode(), courseId: fresh.id, owner: fresh.owner, user: u.id, title: fresh.title, location: fresh.location, venue: fresh.venue || '', startTime: fresh.startTime, duration: fresh.duration, dates: ds.sort(), attendees: names, phone: form.phone.value.trim(), note: form.note.value.trim(), total: AM.totalFor(fresh, n, ds.length), status: 'confirmed', created: Date.now() };
+  state.bookings.push(b);
+  if (b.phone && !u.phone) u.phone = b.phone;
+  if (!AM.save()) { state.bookings.pop(); return; }
+  AM.notify(t('booked')); AM.go(`booking/${b.id}`);
+}
+
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-act]'); if (!a) return;
+  if (a.dataset.act === 'copylink') {
+    const url = location.href;
+    (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(() => AM.notify(t('linkCopied')), () => { window.prompt(t('copyLink'), url); });
+  }
+  if (a.dataset.act === 'ics-course') {
+    const c = AM.courseById(a.dataset.id); if (!c) return;
+    const fake = [{ status: 'confirmed', ref: 'AM-' + c.id, title: c.title, location: c.location, venue: c.venue, startTime: c.startTime, duration: c.duration, dates: AM.upcomingDates(c), attendees: [] }];
+    AM.download(`${c.title.replace(/[^\w]+/g, '-')}.ics`, 'text/calendar', AM.icsFor(fake, true));
+  }
+  if (a.dataset.act === 'del-review') {
+    const i = state.reviews.findIndex(r => r.id === a.dataset.id); if (i >= 0 && state.reviews[i].user === AM.current()?.id) { state.reviews.splice(i, 1); AM.save(); AM.notify(t('reviewDeleted')); AM.render(true); }
+  }
+});
+document.addEventListener('click', e => { const s = e.target.closest('[data-scroll]'); if (s) { const el = $(s.dataset.scroll); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
+
+AM.views.course = { title: a => AM.courseById(a.id)?.title || t('details'), html, mount };
+})();

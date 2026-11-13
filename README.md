@@ -1,12 +1,33 @@
-# ActiveMatch — static JavaScript adaptation
+# ActiveMatch — GitHub Pages edition
 
-This archive contains only HTML, CSS, JavaScript and this README. It does not include Python, Django, Pyodide, WebAssembly or a backend.
+Rein browserbasierte Kursplattform (HTML, CSS, JavaScript, lokales Bootstrap). Kein Backend, kein Build-Schritt, keine externen Abhängigkeiten.
 
-## Deployment
-Upload index.html and static/ to the root of a GitHub repository; enable Settings > Pages > Deploy from a branch > main / (root).
+## Auf GitHub Pages veröffentlichen
+1. Den Inhalt dieses Ordners (`index.html`, `static/`, `README.md`) ins Root eines Repositories laden.
+2. **Settings → Pages → Deploy from a branch** → `main` und `/ (root)`.
+3. Die URL öffnen. Navigation per Hash (`#/…`) und relative Pfade, funktioniert auch auf Projekt-Subpfaden.
 
-## Data model
-All application state is held in JavaScript memory and resets on a page reload or new tab. No accounts or bookings are shared between visitors. Registration activates accounts immediately without email verification. The feature flags for magic links, coordinator approval and email confirmation are in static/demo.js.
+## Demo-Konten (Passwort `demo1234`)
+- `provider@activematch.demo` – Anbieter 1 (Lebensfreude Aktiv GmbH)
+- `provider2@activematch.demo` – Anbieter 2 (Atelier Zürichsee)
+- `participant@activematch.demo` – Teilnehmerin
+- `coordinator@activematch.demo` – Altersheim-Koordinator
 
-## Important limitations
-This is a browser-only functional adaptation, not a feature-perfect port of the Django application. The original server-side workflows (secure authentication, email, file uploads, payment processing, maps/geocoding, real-time chat, full administration and original database records) cannot be reproduced exactly by static hosting without reimplementing them or using an external service. Passwords are demo-only and held in memory as plain text; never use real passwords. No data survives a reload. The original CSS and Bootstrap assets are reused, but the views are reimplemented rather than directly rendered from Django templates.
+## Funktionsumfang
+**Suche** – Anbieter oben, Kurse darunter, je mit Titel und Anzahl. Ohne Suche/Filter: personalisierte Vorschläge (Favoriten, Buchungen, Bewertungen, Termine). Pagination, Filter (Kategorie, Anbieter, Ort, Preis, Datum, freie Plätze, Bewertung, barrierefrei, **nur Favoriten**), Sortierung, Filter-Chips. Auf Mobile sind Filter und Sortierung einklappbar.
+**Favoriten** – Herz auf Kurs- und Anbieterkarten sowie Detailseiten.
+**Kurse** – mehrere Bilder (automatisch verkleinert, Titelbild wählbar), Galerie, Uhrzeit/Dauer, Ort/Adresse, Barrierefreiheit, Entwurf/Veröffentlicht, wöchentliche Terminserien, Bewertungen (nach besuchtem Termin), Link kopieren, Termine als `.ics`.
+**Buchungen** – Liste/Kalender-Umschalter (Kalender auch leer sichtbar), Suche, Filter, Sortierung, Pagination, Detailseite mit Referenznummer, Stornierung, `.ics`-Export, Druck, CSV-Export (Anbieter), Badge für neue Buchungen.
+**Kurse verwalten** – Kennzahlen, Suche, Filter (Status, Zeitraum, Kategorie, Ort, Preis, Auslastung), Sortierung, Pagination, Duplizieren, Veröffentlichen/Zurückziehen, Löschen (storniert aktive Buchungen), Teilnehmerliste pro Termin mit CSV/Druck, JSON-Import/Export.
+**Einstellungen** – Konto- **und** Anbieterprofil an einer Stelle (Zahnrad-Icon in der Navbar), Passwort ändern, eigene Daten herunterladen, Konto löschen, Gesamt-Backup/Wiederherstellung, Speicheranzeige.
+**Navigation** – Mobile: Sprache, Hell/Dunkel (Mond/Sonne), Einstellungen und Abmelden im Hamburger-Menü. Zweisprachig (EN/DE), Dark Mode folgt dem System, Tastatur-/Screenreader-Basics.
+
+## Grenzen (ohne Backend)
+- Alle Daten liegen im `localStorage` dieses Browsers (`activematch.v4`; Daten der Vorversion `v3` werden automatisch übernommen). Sie werden nicht mit anderen Geräten/Besuchern geteilt. Bitte regelmässig **Einstellungen → Vollständige Sicherung** nutzen.
+- Keine echte Authentifizierung: Passwörter liegen im Klartext lokal im Browser. Nur Demo-Passwörter verwenden.
+- Keine Zahlungen, keine E-Mail-Bestätigungen, kein Passwort-Reset, keine gemeinsame Kapazität über mehrere Besucher. Kontakt zum Anbieter läuft über `mailto:`.
+- Bilder werden auf max. 1100 px verkleinert (JPEG); Browser-Speicherlimit (~5 MB) gilt trotzdem, max. 6 Bilder pro Kurs/Profil.
+- Rechtstexte sind Vorlagen und müssen vor produktivem Einsatz geprüft und ergänzt werden (Impressum-Platzhalter).
+
+## Struktur
+`static/js/`: `i18n.js` (Texte EN/DE), `core.js` (Daten, Hilfsfunktionen, Komponenten), `search.js`, `course.js`, `bookings.js`, `manage.js`, `account.js`, `app.js` (Navigation, Router). `static/app.css` (Design-System), `static/ui.css` (Seitenkomponenten).

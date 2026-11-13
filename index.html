@@ -1,1 +1,44 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ActiveMatch</title><link rel="stylesheet" href="static/bootstrap.min.css"><link rel="stylesheet" href="static/app.css"><link rel="stylesheet" href="static/demo.css"></head><body><header class="topbar sticky-top"><div class="page"><div class="bar"><a class="brand" href="#/courses"><span class="mark">◉</span><span>ActiveMatch</span></a><ul class="topnav d-none d-lg-flex" id="nav"></ul><div class="ms-auto d-flex align-items-center gap-2"><button class="iconbtn" id="theme" title="Appearance">◐</button><span id="account-nav"></span><button class="iconbtn d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#sidebar">☰</button></div></div></div></header><div class="offcanvas offcanvas-end" id="sidebar"><div class="offcanvas-header"><strong>ActiveMatch</strong><button class="btn-close" data-bs-dismiss="offcanvas"></button></div><div class="offcanvas-body" id="mobile-nav"></div></div><main class="page" id="main"></main><footer class="footer"><div class="page"><span>© ActiveMatch</span><span><a href="#/terms">Terms and Conditions</a> · <a href="#/imprint">Imprint</a></span></div></footer><script src="static/bootstrap.bundle.min.js"></script><script src="static/demo.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<meta name="color-scheme" content="light dark">
+<title>ActiveMatch</title>
+<script>
+/* set theme before first paint (no flash) */
+(function(){try{var s=JSON.parse(localStorage.getItem('activematch.v4')||'null'),th=s&&s.theme;if(!th)th=(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches)?'dark':'light';document.documentElement.setAttribute('data-bs-theme',th)}catch(e){}})();
+</script>
+<link rel="stylesheet" href="static/bootstrap.min.css">
+<link rel="stylesheet" href="static/app.css">
+<link rel="stylesheet" href="static/ui.css">
+</head>
+<body>
+<button type="button" class="skip-link" id="skip" data-act="skip">Skip to content</button>
+<header class="topbar sticky-top">
+  <div class="page"><div class="bar">
+    <a class="brand" href="#/search"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="12" r="5"/><circle cx="15" cy="12" r="5"/></svg></span><span>ActiveMatch</span></a>
+    <ul class="topnav d-none d-lg-flex" id="nav"></ul>
+    <div class="ms-auto d-none d-lg-flex align-items-center gap-2" id="actions"></div>
+    <button type="button" class="iconbtn ms-auto d-lg-none" id="menu-btn" data-bs-toggle="offcanvas" data-bs-target="#sidebar" aria-controls="sidebar" aria-label="Menu"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
+  </div></div>
+</header>
+<div class="offcanvas offcanvas-end sidebar" tabindex="-1" id="sidebar" aria-labelledby="sidebar-title">
+  <div class="offcanvas-header"><strong id="sidebar-title">ActiveMatch</strong><button type="button" class="btn-close" id="sidebar-close" data-bs-dismiss="offcanvas" aria-label="Close"></button></div>
+  <div class="offcanvas-body d-flex flex-column" id="mobile-body"></div>
+</div>
+<div id="notice" role="status" aria-live="polite" hidden></div>
+<main class="page" id="main" tabindex="-1"></main>
+<footer class="footer"><div class="page"><span>© ActiveMatch</span><span id="footer-links"></span></div></footer>
+<script src="static/bootstrap.bundle.min.js"></script>
+<script src="static/js/i18n.js"></script>
+<script src="static/js/core.js"></script>
+<script src="static/js/search.js"></script>
+<script src="static/js/course.js"></script>
+<script src="static/js/bookings.js"></script>
+<script src="static/js/manage.js"></script>
+<script src="static/js/account.js"></script>
+<script src="static/js/app.js"></script>
+</body>
+</html>

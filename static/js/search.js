@@ -1,0 +1,236 @@
+/* ActiveMatch – search page and provider page */
+(() => {
+'use strict';
+const AM = window.AM, { $, $$, esc, t, tn, ic } = AM, state = AM.state;
+
+const PAGE_C = 6, PAGE_P = 3;
+const DEF = { q: '', cat: '', prov: '', loc: '', min: '', max: '', from: '', to: '', spots: '', rating: '', fav: false, acc: false, sort: 'relevance' };
+let F = { ...DEF }, pageC = 1, pageP = 1;
+
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+const tokens = q => norm(q).split(/\s+/).filter(Boolean);
+
+function activeCount() {
+  return ['q', 'cat', 'prov', 'loc', 'min', 'max', 'from', 'to', 'spots', 'rating'].filter(k => String(F[k] || '') !== '').length + (F.fav ? 1 : 0) + (F.acc ? 1 : 0);
+}
+const filtersActive = () => activeCount() > 0;
+const isSuggestionMode = () => !filtersActive() && F.sort === 'relevance';
+
+/* ---- matching ---- */
+function courseScore(c, tk) {
+  if (!tk.length) return 0;
+  const title = norm(c.title), cats = norm((c.categories || []).join(' ')), place = norm(`${c.location} ${c.venue || ''}`), prov = norm(AM.providerName(c.owner)), desc = norm(c.description);
+  let score = 0;
+  for (const w of tk) {
+    let s = 0;
+    if (title.includes(w)) s += 4; if (cats.includes(w)) s += 3; if (place.includes(w)) s += 2; if (prov.includes(w)) s += 2; if (desc.includes(w)) s += 1;
+    if (!s) return -1; score += s;
+  }
+  return score;
+}
+/* course-level filters (everything except text, provider, favourites, rating) */
+function coursePassesFilters(c, f) {
+  const up = AM.upcomingDates(c); if (!up.length) return false;
+  if (f.cat && !(c.categories || []).includes(f.cat)) return false;
+  if (f.loc && !norm(`${c.location} ${c.venue || ''}`).includes(norm(f.loc))) return false;
+  if (f.min !== '' && +c.price < +f.min) return false;
+  if (f.max !== '' && +c.price > +f.max) return false;
+  if (f.acc && !c.accessible) return false;
+  const need = +f.spots || 0;
+  if (!up.some(d => (!f.from || d >= f.from) && (!f.to || d <= f.to) && AM.freeSpots(c, d) >= need)) return false;
+  return true;
+}
+const courseLevelActive = f => !!(f.cat || f.loc || f.min !== '' || f.max !== '' || f.from || f.to || (+f.spots > 0) || f.acc);
+
+function searchCourses() {
+  const tk = tokens(F.q), prof = AM.interestProfile();
+  let list = AM.publishedCourses().map(c => ({ c, s: courseScore(c, tk) })).filter(x => x.s >= 0).filter(({ c }) => {
+    if (!coursePassesFilters(c, F)) return false;
+    if (F.prov && c.owner !== F.prov) return false;
+    if (F.fav && !AM.isFav('course', c.id)) return false;
+    if (F.rating) { const r = AM.ratingOf(c.id); if (!r.n || r.avg < +F.rating) return false; }
+    return true;
+  });
+  const nd = c => AM.nextDate(c) || '9999';
+  const cmp = {
+    relevance: (a, b) => (b.s - a.s) || (AM.courseScore(b.c, prof) - AM.courseScore(a.c, prof)) || nd(a.c).localeCompare(nd(b.c)),
+    newest: (a, b) => b.c.created - a.c.created,
+    priceAsc: (a, b) => a.c.price - b.c.price,
+    priceDesc: (a, b) => b.c.price - a.c.price,
+    dateAsc: (a, b) => nd(a.c).localeCompare(nd(b.c)),
+    titleAsc: (a, b) => a.c.title.localeCompare(b.c.title),
+    rating: (a, b) => (AM.ratingOf(b.c.id).avg - AM.ratingOf(a.c.id).avg) || (AM.ratingOf(b.c.id).n - AM.ratingOf(a.c.id).n)
+  }[F.sort] || (() => 0);
+  return list.sort(cmp).map(x => x.c);
+}
+function searchProviders() {
+  const tk = tokens(F.q), prof = AM.interestProfile(), pub = AM.publishedCourses();
+  const lvl = courseLevelActive(F);
+  const list = AM.providerList().map(p => {
+    const theirs = pub.filter(c => c.owner === p.id);
+    const hay = norm(`${p.name} ${p.description || ''} ${(p.activities || []).join(' ')} ${p.address || ''}`);
+    let s = 0, ok = true;
+    for (const w of tk) {
+      let k = 0;
+      if (norm(p.name).includes(w)) k += 4;
+      if (norm((p.activities || []).join(' ')).includes(w)) k += 3;
+      if (hay.includes(w)) k += 1;
+      if (theirs.some(c => courseScore(c, [w]) >= 0)) k += 1;
+      if (!k) { ok = false; break; } s += k;
+    }
+    return { p, s, ok, theirs };
+  }).filter(({ p, ok, theirs }) => {
+    if (!ok) return false;
+    if (F.prov && p.id !== F.prov) return false;
+    if (F.cat && !(p.activities || []).includes(F.cat) && !theirs.some(c => (c.categories || []).includes(F.cat))) return false;
+    if (F.loc && !norm(p.address).includes(norm(F.loc)) && !theirs.some(c => norm(`${c.location} ${c.venue || ''}`).includes(norm(F.loc)))) return false;
+    if (lvl && !theirs.some(c => coursePassesFilters(c, F))) return false;
+    if (F.fav && !AM.isFav('provider', p.id)) return false;
+    if (F.rating) { const r = AM.providerRating(p.id); if (!r.n || r.avg < +F.rating) return false; }
+    return true;
+  });
+  const cmp = {
+    relevance: (a, b) => (b.s - a.s) || (AM.providerScore(b.p, prof) - AM.providerScore(a.p, prof)),
+    titleAsc: (a, b) => a.p.name.localeCompare(b.p.name),
+    rating: (a, b) => AM.providerRating(b.p.id).avg - AM.providerRating(a.p.id).avg
+  }[F.sort] || ((a, b) => (b.s - a.s) || (AM.providerScore(b.p, prof) - AM.providerScore(a.p, prof)));
+  return list.sort(cmp).map(x => x.p);
+}
+
+/* ---- view ---- */
+function chipList() {
+  const c = [];
+  const add = (k, label) => c.push(`<button type="button" class="chip" data-clear="${k}" aria-label="${esc(t('removeFilter', { name: label }))}">${esc(label)} ${ic('x')}</button>`);
+  if (F.q) add('q', `“${F.q}”`);
+  if (F.cat) add('cat', F.cat);
+  if (F.prov) add('prov', AM.providerName(F.prov));
+  if (F.loc) add('loc', `${t('location')}: ${F.loc}`);
+  if (F.min !== '') add('min', `≥ CHF ${F.min}`);
+  if (F.max !== '') add('max', `≤ CHF ${F.max}`);
+  if (F.from) add('from', `${t('dateFrom')}: ${AM.fmtDate(F.from)}`);
+  if (F.to) add('to', `${t('dateTo')}: ${AM.fmtDate(F.to)}`);
+  if (+F.spots > 0) add('spots', `${t('spots')}: ${F.spots}`);
+  if (F.rating) add('rating', `★ ${F.rating}+`);
+  if (F.fav) add('fav', t('onlyFavourites'));
+  if (F.acc) add('acc', t('onlyAccessible'));
+  return c.length ? `${c.join('')}<button type="button" class="chip clear" data-clear="all">${t('reset')}</button>` : '';
+}
+
+function filterInner() {
+  const provs = [['', t('allProviders')], ...AM.providerList().map(p => [p.id, p.name])];
+  const cats = [['', t('allCategories')], ...AM.allCategories().map(x => [x, x])];
+  return `<div class="filters">
+    ${AM.fSel(t('sort'), 'sort', [['relevance', t('sortRelevance')], ['dateAsc', t('dateAsc')], ['priceAsc', t('priceAsc')], ['priceDesc', t('priceDesc')], ['rating', t('sortRating')], ['newest', t('newest')], ['titleAsc', t('titleAsc')]], F.sort)}
+    ${AM.fSel(t('category'), 'cat', cats, F.cat)}
+    ${AM.fSel(t('provider'), 'prov', provs, F.prov)}
+    ${AM.fIn(t('location'), 'loc', F.loc, 'text', `placeholder="${esc(t('locationHint'))}"`)}
+    <div class="fgroup"><div class="form-label">${t('price')} (CHF)</div><div class="pair">
+      <input class="form-control" data-f="min" type="number" min="0" step="1" inputmode="decimal" placeholder="${esc(t('from'))}" aria-label="${esc(t('from'))}" value="${esc(F.min)}">
+      <input class="form-control" data-f="max" type="number" min="0" step="1" inputmode="decimal" placeholder="${esc(t('to'))}" aria-label="${esc(t('to'))}" value="${esc(F.max)}"></div></div>
+    <div class="fgroup"><div class="pair stack">
+      <div><label class="form-label" for="ff-from">${t('dateFrom')}</label><input class="form-control" id="ff-from" data-f="from" type="date" value="${esc(F.from)}"></div>
+      <div><label class="form-label" for="ff-to">${t('dateTo')}</label><input class="form-control" id="ff-to" data-f="to" type="date" value="${esc(F.to)}"></div></div></div>
+    ${AM.fIn(t('spots'), 'spots', F.spots, 'number', 'min="0" step="1" inputmode="numeric"')}
+    ${AM.fSel(t('minRating'), 'rating', [['', t('anyRating')], ['3', '★ 3+'], ['4', '★ 4+'], ['4.5', '★ 4.5+']], F.rating)}
+    <div class="fgroup">${AM.fCheck(`${ic('heart')} ${t('onlyFavourites')}`, 'fav', F.fav)}${AM.fCheck(`${ic('accessible')} ${t('onlyAccessible')}`, 'acc', F.acc)}</div>
+    <div class="fgroup"><button type="button" class="btn btn-outline-secondary w-100" data-clear="all">${t('reset')}</button></div>
+  </div>`;
+}
+
+function section(id, title, count, sub, body, pager) {
+  return `<section class="result-section" id="${id}"><div class="section-head"><h2>${esc(title)}${count != null ? ` <span class="count-text">(${count})</span>` : ''}</h2>${sub ? `<p>${esc(sub)}</p>` : ''}</div>${body}${pager}</section>`;
+}
+
+function renderResults() {
+  const sug = isSuggestionMode(), u = AM.current();
+  const provs = searchProviders(), courses = searchCourses();
+  pageP = AM.clampPage(pageP, provs.length, PAGE_P); pageC = AM.clampPage(pageC, courses.length, PAGE_C);
+  const hint = u ? t('suggestionsPersonal') : t('suggestionsGuest');
+  const favGuest = F.fav && !u;
+  const emptyP = favGuest ? AM.empty(t('favLoginHint'), 'heart', `<a class="btn btn-primary btn-sm" href="#/login">${t('login')}</a>`) : AM.empty(t('noProviders'), 'users');
+  const emptyC = favGuest ? '' : AM.empty(t('noResults'), 'search', filtersActive() ? `<button type="button" class="btn btn-outline-secondary btn-sm" data-clear="all">${t('reset')}</button>` : '');
+  const pHtml = section('sec-providers', sug ? t('suggestedProviders') : t('providers'), sug ? null : provs.length, sug ? hint : '',
+    provs.length ? `<div class="results-grid">${AM.slice(provs, pageP, PAGE_P).map(AM.providerCard).join('')}</div>` : emptyP,
+    AM.pagination('p', pageP, provs.length, PAGE_P));
+  const cHtml = section('sec-courses', sug ? t('suggestedCourses') : t('courses'), sug ? null : courses.length, sug ? '' : tn('coursesFound', courses.length),
+    courses.length ? `<div class="results-grid">${AM.slice(courses, pageC, PAGE_C).map(AM.courseCard).join('')}</div>` : emptyC,
+    AM.pagination('c', pageC, courses.length, PAGE_C));
+  $('#results').innerHTML = pHtml + (favGuest ? '' : cHtml);
+  $('#chips').innerHTML = chipList();
+  const pill = $('.count-pill'), n = activeCount();
+  if (pill) { pill.textContent = n; pill.hidden = !n; }
+}
+
+function html() {
+  const n = activeCount();
+  return `<div id="search-page">${AM.pageHead(t('search'), t('searchIntro'))}
+  <div class="searchbar mb-3" role="search"><div class="field-wrap">${ic('search')}<input class="form-control" id="q" data-f="q" type="search" autocomplete="off" placeholder="${esc(t('searchPlaceholder'))}" value="${esc(F.q)}" aria-label="${esc(t('searchPlaceholder'))}"></div><button type="button" class="btn btn-primary" id="searchbtn">${t('find')}</button></div>
+  <div class="catalog">
+    <aside>${AM.filterPanel('filters', filterInner(), n)}</aside>
+    <div class="catalog-main"><div class="chips" id="chips"></div><div id="results"></div></div>
+  </div></div>`;
+}
+
+function mount() {
+  const page = $('#search-page');
+  const read = () => { F = { ...DEF, ...AM.readFilters(page) }; pageC = pageP = 1; renderResults(); };
+  const lazy = AM.debounce(read, 180);
+  page.addEventListener('input', e => { if (e.target.matches('[data-f]') && e.target.type !== 'checkbox' && e.target.tagName !== 'SELECT') lazy(); });
+  page.addEventListener('change', e => { if (e.target.matches('[data-f]') && (e.target.tagName === 'SELECT' || e.target.type === 'checkbox')) read(); });
+  $('#searchbtn').onclick = read;
+  $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); read(); } });
+  page.addEventListener('click', e => {
+    const clr = e.target.closest('[data-clear]');
+    if (clr) {
+      const k = clr.dataset.clear;
+      if (k === 'all') F = { ...DEF };
+      else F[k] = DEF[k];
+      pageC = pageP = 1;
+      $$('[data-f]', page).forEach(el => { const v = F[el.dataset.f]; if (el.type === 'checkbox') el.checked = !!v; else el.value = v; });
+      renderResults(); return;
+    }
+    const pg = e.target.closest('[data-pg]');
+    if (pg) {
+      const n = +pg.dataset.page; if (pg.dataset.pg === 'p') pageP = n; else pageC = n;
+      renderResults();
+      const sec = $(pg.dataset.pg === 'p' ? '#sec-providers' : '#sec-courses'); if (sec) { const y = sec.getBoundingClientRect().top + window.scrollY - 76; window.scrollTo({ top: y, behavior: 'smooth' }); }
+    }
+  });
+  AM.onFavs = () => { if (F.fav) renderResults(); };
+  renderResults();
+}
+AM.views.search = { title: () => t('search'), html, mount };
+
+/* ---- gallery (shared by course + provider page) ---- */
+AM.gallery = (o, alt) => {
+  const imgs = AM.imagesOf(o);
+  return `<div class="gallery" data-gallery><img class="gallery-main" src="${esc(imgs[0])}" alt="${esc(alt)}">${imgs.length > 1 ? `<div class="gallery-thumbs">${imgs.map((s, i) => `<button type="button" class="${i ? '' : 'on'}" data-thumb="${i}" aria-label="${esc(t('showImage', { n: i + 1 }))}"><img src="${esc(s)}" alt=""></button>`).join('')}</div>` : ''}</div>`;
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-thumb]'); if (!b) return;
+  const g = b.closest('[data-gallery]'); g.querySelector('.gallery-main').src = b.querySelector('img').src;
+  $$('[data-thumb]', g).forEach(x => x.classList.toggle('on', x === b));
+});
+
+/* ---- provider page ---- */
+function providerHtml({ id }) {
+  const p = AM.userById(id);
+  if (!p || p.role !== 'provider') return AM.pageHead(t('provider')) + AM.empty(t('notFound'), 'search', `<a class="btn btn-primary btn-sm" href="#/search">${t('backToSearch')}</a>`);
+  const mine = AM.current()?.id === p.id, r = AM.providerRating(p.id);
+  const courses = AM.publishedCourses().filter(c => c.owner === p.id).sort((a, b) => (AM.nextDate(a) || '9999').localeCompare(AM.nextDate(b) || '9999'));
+  const site = /^https?:\/\//i.test(p.website || '') ? p.website : '';
+  const contact = `<ul class="contact-list">
+    ${p.address ? `<li>${ic('pin')}<span>${esc(p.address)}</span></li>` : ''}
+    ${p.phone ? `<li>${ic('user')}<a href="tel:${esc(p.phone.replace(/[^\d+]/g, ''))}">${esc(p.phone)}</a></li>` : ''}
+    ${(p.contactEmail || p.email) ? `<li>${ic('mail')}<a href="mailto:${esc(p.contactEmail || p.email)}">${esc(p.contactEmail || p.email)}</a></li>` : ''}
+    ${site ? `<li>${ic('home')}<a href="${esc(site)}" target="_blank" rel="noopener noreferrer">${esc(site.replace(/^https?:\/\//i, ''))}</a></li>` : ''}</ul>`;
+  return `<div class="crumbs"><a href="#/search">${t('search')}</a>${ic('right')}<span>${esc(p.name)}</span></div>
+  <div class="page-head"><div><h1>${esc(p.name)}</h1><p>${AM.stars(r.avg, r.n)}</p></div><div class="head-actions">${mine ? `<a class="btn btn-outline-secondary" href="#/settings">${ic('edit')} ${t('editProfile')}</a>` : AM.favBtn('provider', p.id, '', true)}</div></div>
+  <div class="detail"><div>
+    ${AM.gallery(p, p.name)}
+    <section><h2>${t('aboutProvider')}</h2><p class="pre-line">${esc(p.description || '—')}</p>${AM.tags(p.activities)}</section>
+    <section><h2>${t('courses')} <span class="count-text">(${courses.length})</span></h2>${courses.length ? `<div class="results-grid">${courses.map(AM.courseCard).join('')}</div>` : AM.empty(t('noCourses'), 'calendar')}</section>
+  </div><aside><div class="summary"><h2 class="h5 mb-3">${t('contact')}</h2>${contact}${mine ? '' : `<a class="btn btn-primary w-100 mt-2" href="mailto:${esc(p.contactEmail || p.email)}">${ic('mail')} ${t('contactProvider')}</a>`}</div></aside></div>`;
+}
+AM.views.provider = { title: a => AM.userById(a.id)?.name || t('provider'), html: providerHtml };
+})();

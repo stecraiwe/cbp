@@ -14,7 +14,7 @@ function loginHtml() {
   <div class="mb-3"><label class="form-label" for="f-password">${t('password')}</label><input class="form-control" id="f-password" name="password" type="password" required autocomplete="current-password"></div>
   <button class="btn btn-primary w-100" type="submit">${t('login')}</button></form>
   <div class="auth-links"><span>${t('noAccount')} <a href="#/register">${t('register')}</a></span></div>
-  <div class="demo-box"><strong>${t('demoAccounts')}</strong><p class="small muted mb-2">${t('demoHint')}</p><div class="d-flex flex-wrap gap-2">${demos.map(([e, k]) => `<button type="button" class="btn btn-sm btn-outline-secondary" data-demo="${e}">${t(k)}</button>`).join('')}</div></div></div></div>`;
+  <div class="demo-box" role="group" aria-labelledby="demo-title"><div class="demo-head"><span class="demo-tag">${t('demoBadge')}</span><strong id="demo-title">${t('demoAccounts')}</strong></div><p class="small muted mb-1">${t('demoLead')}</p><p class="small muted mb-2">${t('demoHint')}</p><div class="demo-list">${demos.map(([e, k]) => `<button type="button" class="demo-btn" data-demo="${e}"><span class="demo-tag" aria-hidden="true">${t('demoBadge')}</span><span>${t(k)}</span></button>`).join('')}</div></div></div></div>`;
 }
 function loginMount() {
   const f = $('#login-form');
@@ -57,7 +57,7 @@ function registerMount() {
     if (!(d.address || '').trim() || (d.role === 'coordinator' && !(d.company || '').trim())) return AM.notify(t('addressRequired'), 'error');
     if (!d.terms) return AM.notify(t('termsRequired'), 'error');
     const u = { id: AM.uid(), name: d.name.trim(), email: d.email.trim(), password: d.password, role: d.role, phone: '', address: d.address.trim(), invoiceAddress: (d.invoiceAddress || '').trim(), company: (d.company || '').trim() };
-    if (d.role === 'provider') Object.assign(u, { description: (d.description || '').trim(), activities: [], images: [], website: '', contactEmail: d.email.trim(), bookingsSeenAt: Date.now() });
+    if (d.role === 'provider') Object.assign(u, { description: (d.description || '').trim(), i18n: {}, baseLang: state.lang, phoneHours: '', activities: [], images: [], website: '', contactEmail: d.email.trim(), bookingsSeenAt: Date.now() });
     state.users.push(u); state.current = u.id; AM.save(); AM.notify(t('welcomeNew', { name: u.name }));
     if (u.role === 'provider') AM.go('settings'); else afterLogin();
   };
@@ -77,10 +77,12 @@ function settingsHtml() {
   const u = AM.current(), prov = u.role === 'provider'; profImages = [...(u.images || [])];
   const account = prov ? `
     <h2 class="h5">${t('providerProfile')}</h2><p class="muted small">${t('providerProfileHelp')}</p>
-    ${AM.field(t('providerName'), 'name', u.name, 'text', true)}${AM.area(t('description'), 'description', u.description || '', false, 5)}
-    ${AM.field(t('activityTypes'), 'activities', (u.activities || []).join(', '))}
+    ${AM.field(t('providerName'), 'name', u.name, 'text', true)}
+    <h3 class="h6">${t('translations')}</h3>${AM.i18nTabs(u, [{ name: 'description', label: t('description'), rows: 5 }])}
+    ${AM.field(t('activityTypes'), 'activities', (u.activities || []).join(', '))}<div id="act-tr" class="mb-3">${AM.catTrFields(u.activities || [], 'in-form')}</div>
     ${AM.field(t('address'), 'address', u.address || '', 'text', true)}
-    <div class="pair">${AM.field(t('phone'), 'phone', u.phone || '', 'tel')}${AM.field(t('publicEmail'), 'contactEmail', u.contactEmail || '', 'email')}</div>
+    <div class="pair">${AM.field(t('phoneForBookings'), 'phone', u.phone || '', 'tel')}${AM.field(t('phoneHours'), 'phoneHours', u.phoneHours || '', 'text', false, `placeholder="${esc(t('phoneHoursHint'))}" maxlength="80"`)}</div><div class="form-text mb-3">${t('phoneForBookingsHelp')}</div>
+    ${AM.field(t('publicEmail'), 'contactEmail', u.contactEmail || '', 'email')}
     ${AM.field(t('website'), 'website', u.website || '', 'url', false, 'placeholder="https://"')}
     <div class="mb-3"><div class="form-label">${t('profileImages')}</div><div id="img-area">${imgHtml()}</div><label class="btn btn-outline-secondary mb-0">${ic('upload')} ${t('uploadImages')}<input id="img-input" type="file" accept="image/*" multiple hidden></label></div>
     <h2 class="h5 mt-4">${t('accountSection')}</h2>
@@ -112,12 +114,17 @@ function settingsMount() {
     Object.assign(u, { name: d.name.trim(), email: d.email.trim(), phone: (d.phone || '').trim(), address: d.address.trim(), invoiceAddress: (d.invoiceAddress || '').trim() });
     if (u.role === 'coordinator') u.company = d.company.trim();
     if (prov) {
-      Object.assign(u, { description: d.description.trim(), activities: AM.splitList(d.activities), contactEmail: (d.contactEmail || '').trim(), website: (d.website || '').trim(), images: [...profImages] });
+      const tr = AM.readI18n(new FormData(f), ['description'], []);
+      Object.assign(u, { description: tr.base.description, i18n: tr.i18n, baseLang: tr.baseLang, phoneHours: (d.phoneHours || '').trim(), activities: AM.splitList(d.activities), contactEmail: (d.contactEmail || '').trim(), website: (d.website || '').trim(), images: [...profImages] });
+      AM.readCatTr($('#act-tr'));
       // keep denormalised booking titles untouched; provider name is looked up live
     }
     if (AM.save()) { AM.notify(t('saved')); AM.render(true); }
   };
   if (u.role === 'provider') {
+    const actIn = $('#f-activities'), actBox = $('#act-tr');
+    const refreshAct = () => { const over = AM.collectCatTr(actBox); actBox.innerHTML = AM.catTrFields(AM.splitList(actIn.value), 'in-form', over); };
+    actIn.addEventListener('change', refreshAct); actIn.addEventListener('blur', refreshAct);
     $('#img-input').onchange = async e => {
       let skipped = 0;
       for (const file of [...e.target.files]) { if (profImages.length >= AM.MAX_IMAGES) { skipped++; continue; } try { profImages.push(await AM.readImage(file)); } catch (err) { AM.notify(err.message, 'error'); } }
@@ -143,7 +150,7 @@ function settingsMount() {
       const x = JSON.parse(await file.text());
       if (!x || x.version !== 4 || !Array.isArray(x.users) || !Array.isArray(x.courses) || !Array.isArray(x.bookings)) throw Error();
       if (!confirm(t('confirmRestore'))) return;
-      x.favorites = x.favorites || []; x.reviews = x.reviews || [];
+      x.favorites = x.favorites || []; x.reviews = x.reviews || []; AM.upgrade(x);
       AM.replaceState(x); AM.save(); AM.notify(t('restored')); AM.go('search');
     } catch (err) { AM.notify(t('importError'), 'error'); }
     e.target.value = '';

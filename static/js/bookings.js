@@ -12,12 +12,12 @@ let cal = { y: now.getFullYear(), m: now.getMonth() }, selDay = AM.today();
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const isProvider = () => AM.current()?.role === 'provider';
 const mine = () => { const u = AM.current(); return state.bookings.filter(b => isProvider() ? b.owner === u.id : b.user === u.id); };
-const bookerOf = b => AM.userById(b.user);
+const bookerOf = b => AM.bookerOf(b);
 
 function filtered() {
   const tk = norm(B.q).split(/\s+/).filter(Boolean);
   const list = mine().filter(b => {
-    const booker = bookerOf(b), hay = norm(`${b.title} ${b.ref} ${b.attendees.join(' ')} ${b.location} ${AM.providerName(b.owner)} ${booker?.name || ''} ${booker?.email || ''}`);
+    const booker = bookerOf(b), hay = norm(`${AM.bookingTitle(b)} ${b.title} ${b.ref} ${b.attendees.join(' ')} ${b.location} ${AM.providerName(b.owner)} ${booker?.name || ''} ${booker?.email || ''}`);
     if (!tk.every(w => hay.includes(w))) return false;
     if (B.status !== 'all' && b.status !== B.status) return false;
     if (B.time === 'upcoming' && AM.bookingIsPast(b)) return false;
@@ -30,7 +30,7 @@ function filtered() {
   const cmp = {
     next: (a, b) => { const x = key(a), y = key(b); return (x[0] - y[0]) || (x[1] - y[1]); },
     newest: (a, b) => b.created - a.created,
-    title: (a, b) => a.title.localeCompare(b.title),
+    title: (a, b) => AM.bookingTitle(a).localeCompare(AM.bookingTitle(b), state.lang),
     total: (a, b) => b.total - a.total
   }[B.sort] || (() => 0);
   return list.sort(cmp);
@@ -42,11 +42,11 @@ function card(b) {
   const p = isProvider(), booker = bookerOf(b), isNew = p && b.status === 'confirmed' && b.created > seenBefore;
   return `<article class="panel booking-card ${b.status === 'cancelled' ? 'is-cancelled' : ''}">
     <div class="booking-main">
-      <div class="d-flex flex-wrap gap-2 align-items-center mb-1"><h3 class="mb-0"><a href="#/booking/${esc(b.id)}">${esc(b.title)}</a></h3><span class="badge ${b.status === 'confirmed' ? 'text-bg-success' : 'text-bg-danger'}">${t(b.status)}</span>${AM.bookingIsPast(b) && b.status === 'confirmed' ? `<span class="badge text-bg-secondary">${t('past')}</span>` : ''}${isNew ? `<span class="badge text-bg-primary">${t('new')}</span>` : ''}</div>
+      <div class="d-flex flex-wrap gap-2 align-items-center mb-1"><h3 class="mb-0"><a href="#/booking/${esc(b.id)}">${esc(AM.bookingTitle(b))}</a></h3><span class="badge ${b.status === 'confirmed' ? 'text-bg-success' : 'text-bg-danger'}">${t(b.status)}</span>${AM.bookingIsPast(b) && b.status === 'confirmed' ? `<span class="badge text-bg-secondary">${t('past')}</span>` : ''}${isNew ? `<span class="badge text-bg-primary">${t('new')}</span>` : ''}</div>
       <div class="datechips mb-2">${b.dates.map(d => `<span class="datechip ${d < AM.today() ? 'full' : ''}">${esc(AM.fmtDate(d, { weekday: 'short', day: 'numeric', month: 'short' }))}${b.startTime ? ' · ' + esc(b.startTime) : ''}</span>`).join('')}</div>
       <div class="meta">${ic('pin')}<span>${esc(b.location)}</span><span class="more">${esc(b.ref)}</span></div>
       <div class="meta">${ic('users')}<span>${esc(b.attendees.join(', '))}</span></div>
-      ${p ? `<div class="meta">${ic('user')}<span>${t('bookedBy')}: ${esc(booker?.name || '—')}${booker?.email ? ` (<a href="mailto:${esc(booker.email)}">${esc(booker.email)}</a>)` : ''}</span></div>` : `<div class="meta">${ic('home')}<a href="#/provider/${esc(b.owner)}">${esc(AM.providerName(b.owner))}</a></div>`}
+      ${p ? `<div class="meta">${ic('user')}<span>${t('bookedBy')}: ${esc(booker?.name || '—')}${booker?.guest ? ` (${t('guest')})` : ''}${booker?.email ? ` (<a href="mailto:${esc(booker.email)}">${esc(booker.email)}</a>)` : ''}</span></div>` : `<div class="meta">${ic('home')}<a href="#/provider/${esc(b.owner)}">${esc(AM.providerName(b.owner))}</a></div>`}
     </div>
     <div class="booking-side"><strong class="num">${esc(AM.money(b.total))}</strong>
       <div class="d-flex flex-wrap gap-2 justify-content-end"><a class="btn btn-sm btn-outline-secondary" href="#/booking/${esc(b.id)}">${t('details')}</a>
@@ -70,14 +70,14 @@ function calendarHtml(items) {
   const cells = Array.from({ length: first }, () => '<span class="bcal-blank"></span>').join('') + Array.from({ length: days }, (_, i) => {
     const d = key(i + 1), list = ev[d] || [], act = list.filter(b => b.status === 'confirmed');
     return `<button type="button" class="bcal-day ${d === tod ? 'today' : ''} ${d === selDay ? 'sel' : ''} ${list.length ? 'has' : ''}" data-day="${d}" aria-label="${esc(AM.fmtLong(d))}${list.length ? ', ' + tn('nBookings', list.length) : ''}" aria-pressed="${d === selDay}"><span class="n">${i + 1}</span>
-      <span class="evs">${list.slice(0, 2).map(b => `<span class="bcal-ev ${b.status}">${esc(b.startTime || '')} ${esc(b.title)}</span>`).join('')}${list.length > 2 ? `<span class="bcal-more">+${list.length - 2}</span>` : ''}</span>
+      <span class="evs">${list.slice(0, 2).map(b => `<span class="bcal-ev ${b.status}">${esc(b.startTime || '')} ${esc(AM.bookingTitle(b))}</span>`).join('')}${list.length > 2 ? `<span class="bcal-more">+${list.length - 2}</span>` : ''}</span>
       ${list.length ? `<span class="dots" aria-hidden="true">${list.slice(0, 3).map(b => `<i class="${b.status}"></i>`).join('')}</span>` : ''}</button>`;
   }).join('');
   const dayList = ev[selDay] || [];
   return `<div class="bcal-head"><button type="button" class="btn btn-outline-secondary btn-sm" data-month="-1" aria-label="${esc(t('previous'))}">${ic('left')}</button><strong class="bcal-title">${esc(label)}</strong><button type="button" class="btn btn-outline-secondary btn-sm" data-month="1" aria-label="${esc(t('next'))}">${ic('right')}</button><button type="button" class="btn btn-outline-secondary btn-sm ms-auto" data-month="today">${t('today')}</button></div>
   <div class="bcal" role="group" aria-label="${esc(label)}">${wd.map(x => `<b class="bcal-wd">${esc(x)}</b>`).join('')}${cells}</div>
   ${monthCount ? '' : `<p class="muted text-center mt-3 mb-0">${t('noBookingsMonth')}</p>`}
-  <section class="panel bcal-agenda mt-3"><h3 class="h6">${esc(AM.fmtLong(selDay))}</h3>${dayList.length ? dayList.map(b => `<a class="agenda-item ${b.status}" href="#/booking/${esc(b.id)}"><span class="num">${esc(b.startTime || '')}</span><span class="agenda-title">${esc(b.title)}</span><span class="muted small">${esc(b.location)} · ${tn('nPeople', b.attendees.length)}${b.status === 'cancelled' ? ' · ' + t('cancelled') : ''}</span></a>`).join('') : `<p class="muted mb-0">${t('noBookingsDay')}</p>`}</section>`;
+  <section class="panel bcal-agenda mt-3"><h3 class="h6">${esc(AM.fmtLong(selDay))}</h3>${dayList.length ? dayList.map(b => `<a class="agenda-item ${b.status}" href="#/booking/${esc(b.id)}"><span class="num">${esc(b.startTime || '')}</span><span class="agenda-title">${esc(AM.bookingTitle(b))}</span><span class="muted small">${esc(b.location)} · ${tn('nPeople', b.attendees.length)}${b.status === 'cancelled' ? ' · ' + t('cancelled') : ''}</span></a>`).join('') : `<p class="muted mb-0">${t('noBookingsDay')}</p>`}</section>`;
 }
 
 /* ---- page ---- */
@@ -86,7 +86,7 @@ function html() {
   const u = AM.current(), p = isProvider();
   if (lastUid !== u.id) { lastUid = u.id; B = { ...DEF }; view = 'list'; page = 1; }
   const seg = (v, icon, label) => `<button type="button" class="btn btn-outline-secondary ${view === v ? 'active' : ''}" data-view="${v}" aria-pressed="${view === v}">${ic(icon)}<span>${label}</span></button>`;
-  const courses = p ? [['', t('allCourses')], ...state.courses.filter(c => c.owner === u.id).map(c => [c.id, c.title])] : null;
+  const courses = p ? [['', t('allCourses')], ...state.courses.filter(c => c.owner === u.id).map(c => [c.id, AM.tx(c, 'title')])] : null;
   const inner = `<div class="filters-grid">
     ${AM.fSel(t('status'), 'status', [['all', t('all')], ['confirmed', t('confirmed')], ['cancelled', t('cancelled')]], B.status)}
     ${AM.fSel(t('when'), 'time', [['all', t('all')], ['upcoming', t('upcoming')], ['past', t('past')]], B.time)}
@@ -101,6 +101,7 @@ function html() {
   <div class="toolbar"><span class="result-count" id="bcount"></span></div><div id="bview"></div></div>`;
 }
 function renderView() {
+  if (!$('#bview')) return;
   const items = filtered();
   $('#bcount').textContent = tn('nBookings', items.length);
   $('#bview').innerHTML = view === 'calendar' ? calendarHtml(items) : listHtml(items);
@@ -130,9 +131,10 @@ AM.views.bookings = { auth: true, title: () => t('bookings'), html, mount };
 /* ---- actions ---- */
 function cancelBooking(id) {
   const b = state.bookings.find(x => x.id === id), u = AM.current(); if (!b || !AM.canCancel(b)) return;
-  if (!(b.user === u.id || b.owner === u.id)) return;
+  const allowed = (u && (b.user === u.id || b.owner === u.id)) || (!u && b.guest && !b.user);
+  if (!allowed) return;
   if (!confirm(t('confirmCancel'))) return;
-  b.status = 'cancelled'; b.cancelledAt = Date.now(); b.cancelledBy = b.owner === u.id && b.user !== u.id ? 'provider' : 'user';
+  b.status = 'cancelled'; b.cancelledAt = Date.now(); b.cancelledBy = u && b.owner === u.id && b.user !== u.id ? 'provider' : 'user';
   AM.save(); AM.notify(t('bookingCancelled')); AM.render(true);
 }
 document.addEventListener('click', e => {
@@ -152,28 +154,31 @@ document.addEventListener('click', e => {
 /* ---- booking detail / confirmation ---- */
 function detailHtml({ id }) {
   const b = state.bookings.find(x => x.id === id), u = AM.current();
-  if (!b || !(b.user === u.id || b.owner === u.id)) return AM.pageHead(t('bookings')) + AM.empty(t('notFound'), 'calendar', `<a class="btn btn-primary btn-sm" href="#/bookings">${t('backToBookings')}</a>`);
-  const c = AM.courseById(b.courseId), p = AM.userById(b.owner), booker = AM.userById(b.user), prov = u.id === b.owner;
+  const mayView = b && ((u && (b.user === u.id || b.owner === u.id)) || (!u && b.guest && !b.user));
+  if (!mayView) return AM.pageHead(t('bookings')) + AM.empty(t('notFound'), 'calendar', `<a class="btn btn-primary btn-sm" href="#/bookings">${t('backToBookings')}</a>`);
+  const c = AM.courseById(b.courseId), p = AM.userById(b.owner), booker = AM.bookerOf(b), prov = !!u && u.id === b.owner;
   const perLine = c ? (c.priceType === 'lump' ? `${AM.money(c.price)} × ${tn('nDates', b.dates.length)}` : `${AM.money(c.price)} × ${tn('nPeople', b.attendees.length)} × ${tn('nDates', b.dates.length)}`) : '';
   const row = (k, v) => `<div class="kv"><dt>${k}</dt><dd>${v}</dd></div>`;
   const fresh = Date.now() - b.created < 120000 && b.status === 'confirmed' && !prov;
   return `<div class="crumbs"><a href="#/bookings">${t('bookings')}</a>${ic('right')}<span>${esc(b.ref)}</span></div>
+  ${b.guest && !b.user && !prov ? `<div class="alert alert-info d-print-none">${t('guestBookingNote')}</div>` : ''}
   ${fresh ? `<div class="alert alert-success d-flex gap-2 align-items-center">${ic('check')} <div><strong>${t('bookingConfirmedTitle')}</strong> ${t('bookingConfirmedText')}</div></div>` : ''}
-  <div class="page-head"><div><h1>${esc(b.title)}</h1><p><span class="badge ${b.status === 'confirmed' ? 'text-bg-success' : 'text-bg-danger'}">${t(b.status)}</span> · ${t('reference')} <strong class="num">${esc(b.ref)}</strong></p></div>
+  <div class="page-head"><div><h1>${esc(AM.bookingTitle(b))}</h1><p><span class="badge ${b.status === 'confirmed' ? 'text-bg-success' : 'text-bg-danger'}">${t(b.status)}</span> · ${t('reference')} <strong class="num">${esc(b.ref)}</strong></p></div>
   <div class="head-actions d-print-none">${b.status === 'confirmed' ? `<button class="btn btn-outline-secondary" data-act="ics" data-id="${esc(b.id)}">${ic('calendar')} ${t('addToCalendar')}</button>` : ''}<button class="btn btn-outline-secondary" data-act="print">${ic('print')} ${t('print')}</button>${AM.canCancel(b) ? `<button class="btn btn-outline-danger" data-act="cancel" data-id="${esc(b.id)}">${t('cancelBooking')}</button>` : ''}</div></div>
   <div class="detail"><div><section class="panel"><dl class="kvlist">
-    ${row(t('course'), c ? `<a href="#/course/${esc(c.id)}">${esc(b.title)}</a>` : esc(b.title) + ` <span class="muted">(${t('courseRemoved')})</span>`)}
+    ${row(t('course'), c ? `<a href="#/course/${esc(c.id)}">${esc(AM.bookingTitle(b))}</a>` : esc(b.title) + ` <span class="muted">(${t('courseRemoved')})</span>`)}
     ${row(t('provider'), `<a href="#/provider/${esc(b.owner)}">${esc(p?.name || '—')}</a>`)}
     ${row(t('bookingDate'), b.dates.map(d => `<div>${esc(AM.fmtLong(d))}${b.startTime ? ` · ${esc(b.startTime)}–${esc(AM.endTime(b.startTime, b.duration))}` : ''}</div>`).join(''))}
     ${row(t('location'), `${esc(b.location)}${b.venue ? '<br>' + esc(b.venue) : ''}`)}
+    ${b.guest ? row(t('guest'), `${esc(b.guest.name)}${b.guest.email ? '<br>' + esc(b.guest.email) : ''}`) : ''}
     ${row(t('bookingPeople'), b.attendees.map(n => `<span class="person">${ic('user')}${esc(n)}</span>`).join(' '))}
     ${b.phone ? row(t('phone'), esc(b.phone)) : ''}${b.note ? row(t('noteToProvider'), `<span class="pre-line">${esc(b.note)}</span>`) : ''}
     ${row(t('bookedOn'), esc(new Date(b.created).toLocaleString(AM.locale(), { dateStyle: 'medium', timeStyle: 'short' })))}
     ${b.status === 'cancelled' && b.cancelledAt ? row(t('cancelledOn'), esc(new Date(b.cancelledAt).toLocaleString(AM.locale(), { dateStyle: 'medium', timeStyle: 'short' })) + ` (${b.cancelledBy === 'provider' ? t('byProvider') : t('byParticipant')})`) : ''}
   </dl></section></div>
   <aside><div class="summary"><h2 class="h5 mb-3">${t('payment')}</h2>${perLine ? `<div class="d-flex justify-content-between small muted mb-1"><span>${esc(perLine)}</span></div>` : ''}<div class="d-flex justify-content-between align-items-baseline"><span>${t('total')}</span><span class="price-big">${esc(AM.money(b.total))}</span></div><p class="policy">${t('payAtProvider')}</p>
-  ${prov ? `<hr><h3 class="h6">${t('bookedBy')}</h3><p class="mb-0">${esc(booker?.name || '—')}${booker?.company ? `<br>${esc(booker.company)}` : ''}<br>${booker?.email ? `<a href="mailto:${esc(booker.email)}">${esc(booker.email)}</a><br>` : ''}${esc(booker?.address || '')}</p>`
-    : `<hr><a class="btn btn-outline-secondary w-100" href="mailto:${esc(p?.contactEmail || p?.email || '')}?subject=${encodeURIComponent(b.ref + ' – ' + b.title)}">${ic('mail')} ${t('contactProvider')}</a>`}</div></aside></div>`;
+  ${prov ? `<hr><h3 class="h6">${t('bookedBy')}</h3><p class="mb-0">${esc(booker?.name || '—')}${booker?.company ? `<br>${esc(booker.company)}` : ''}<br>${booker?.email ? `<a href="mailto:${esc(booker.email)}">${esc(booker.email)}</a><br>` : ''}${b.phone ? `<a href="tel:${esc(b.phone.replace(/[^\d+]/g, ''))}">${esc(b.phone)}</a><br>` : ''}${esc(booker?.address || '')}</p>`
+    : `<hr><a class="btn btn-outline-secondary w-100" href="mailto:${esc(p?.contactEmail || p?.email || '')}?subject=${encodeURIComponent(b.ref + ' – ' + AM.bookingTitle(b))}">${ic('mail')} ${t('contactProvider')}</a>${p?.phone ? `<a class="btn btn-outline-secondary w-100 mt-2" href="tel:${esc(p.phone.replace(/[^\d+]/g, ''))}">${ic('phone')} ${t('callProvider', { phone: esc(p.phone) })}</a>` : ''}`}</div></aside></div>`;
 }
-AM.views.booking = { auth: true, title: a => { const b = state.bookings.find(x => x.id === a.id); return b ? b.ref : t('bookings'); }, html: detailHtml, };
+AM.views.booking = { public: true, title: a => { const b = state.bookings.find(x => x.id === a.id); return b ? b.ref : t('bookings'); }, html: detailHtml, };
 })();

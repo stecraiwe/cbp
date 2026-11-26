@@ -6,7 +6,7 @@ const AM = window.AM, { $, $$, esc, t, ic } = AM, state = AM.state;
 /* ---- theme ---- */
 const prefersDark = () => window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
 const theme = () => state.theme || (prefersDark() ? 'dark' : 'light');
-const applyTheme = () => { document.documentElement.dataset.bsTheme = theme(); const m = $('meta[name=theme-color]'); if (m) m.content = theme() === 'dark' ? '#151c23' : '#ffffff'; };
+const applyTheme = () => { document.documentElement.dataset.bsTheme = theme(); const m = $('meta[name=theme-color]'); if (m) m.content = theme() === 'dark' ? '#0b120e' : '#163f31'; };
 
 /* ---- route helpers ---- */
 const parseHash = () => {
@@ -28,7 +28,7 @@ function renderShell() {
 
   const themeLabel = dark ? t('lightMode') : t('darkMode');
   const themeBtn = `<button type="button" class="iconbtn" data-act="theme" aria-label="${esc(themeLabel)}" title="${esc(themeLabel)}">${ic(dark ? 'sun' : 'moon')}</button>`;
-  $('#actions').innerHTML = `<select id="lang" class="form-select form-select-sm lang-select" aria-label="${esc(t('language'))}"><option value="en" ${state.lang === 'en' ? 'selected' : ''}>EN</option><option value="de" ${state.lang === 'de' ? 'selected' : ''}>DE</option></select>${themeBtn}<span class="vsep" aria-hidden="true"></span>`
+  $('#actions').innerHTML = `<select id="lang" class="form-select form-select-sm lang-select" aria-label="${esc(t('language'))}">${AM.LANGS.map(l => `<option value="${l.code}" ${state.lang === l.code ? 'selected' : ''}>${l.short}</option>`).join('')}</select>${themeBtn}<span class="vsep" aria-hidden="true"></span>`
     + (u ? `<a class="iconbtn ${active === 'settings' ? 'show' : ''}" href="#/settings" aria-label="${esc(t('settings') + ' – ' + u.name)}" title="${esc(t('settings') + ' – ' + u.name)}">${ic('gear')}</a><button type="button" class="btn btn-sm btn-outline-secondary" data-act="logout">${ic('logout')} ${t('logout')}</button>`
       : `<a class="btn btn-sm btn-outline-secondary" href="#/login">${t('login')}</a><a class="btn btn-sm btn-primary" href="#/register">${t('register')}</a>`);
 
@@ -37,7 +37,7 @@ function renderShell() {
     ${u ? `<div class="sidebar-user"><span class="avatar">${esc(AM.initials(u.name))}</span><div class="min-w-0"><div class="fw-bold text-truncate">${esc(u.name)}</div><div class="small muted">${esc(t(u.role))}</div></div></div>` : ''}
     <ul class="sidenav">${links.map(([p, l, i]) => `<li><a href="#/${p}" class="${active === p ? 'active' : ''}">${ic(i)}<span>${esc(l)}</span>${badge(p)}</a></li>`).join('')}${u ? `<li><a href="#/settings" class="${active === 'settings' ? 'active' : ''}">${ic('gear')}<span>${t('settings')}</span></a></li>` : ''}</ul>
     <div class="sidebar-prefs">
-      <div class="pref-row"><span>${t('language')}</span><div class="seg" role="group" aria-label="${esc(t('language'))}"><button type="button" class="btn btn-sm btn-outline-secondary ${state.lang === 'en' ? 'active' : ''}" data-lang="en" aria-pressed="${state.lang === 'en'}">English</button><button type="button" class="btn btn-sm btn-outline-secondary ${state.lang === 'de' ? 'active' : ''}" data-lang="de" aria-pressed="${state.lang === 'de'}">Deutsch</button></div></div>
+      <div class="pref-row"><span>${t('language')}</span><div class="seg" role="group" aria-label="${esc(t('language'))}">${AM.LANGS.map(l => `<button type="button" class="btn btn-sm btn-outline-secondary ${state.lang === l.code ? 'active' : ''}" data-lang="${l.code}" aria-pressed="${state.lang === l.code}">${l.label}</button>`).join('')}</div></div>
       <div class="pref-row"><span>${t('appearance')}</span><button type="button" class="btn btn-sm btn-outline-secondary" data-act="theme">${ic(dark ? 'sun' : 'moon')} ${esc(themeLabel)}</button></div>
     </div>
     <ul class="sidenav">${u ? `<li><button type="button" data-act="logout">${ic('logout')}<span>${t('logout')}</span></button></li>` : `<li><a href="#/login">${ic('login')}<span>${t('login')}</span></a></li><li><a href="#/register">${ic('user')}<span>${t('register')}</span></a></li>`}</ul>
@@ -83,18 +83,48 @@ AM.render = function (keepScroll) {
   lastRoute = route;
 };
 
+/* ---- language switch: re-render, but keep whatever has been typed into a form on the page ---- */
+function snapshotForm() {
+  const main = $('#main'), out = [];
+  if (!main || !main.querySelector('form')) return null;
+  $$('input, textarea, select', main).forEach(el => { if (el.type === 'file' || el.type === 'password' || el.dataset.f) return; out.push([el.name || el.id, el.type, el.type === 'checkbox' ? el.checked : el.value, el.value]); });
+  return out;
+}
+function restoreForm(snap) {
+  if (!snap) return;
+  const main = $('#main'), fire = (el, ev) => el.dispatchEvent(new Event(ev, { bubbles: true }));
+  const grab = () => $$('input, textarea, select', main).filter(el => el.type !== 'file' && el.type !== 'password' && !el.dataset.f);
+  /* dynamic rows first: extra course dates, then the people count (which builds the name fields) */
+  const wantDates = snap.filter(s => s[0] === 'dates' && s[1] === 'date').length, add = $('#add-date');
+  if (add) while ($$('[name=dates][type=date]', main).length < wantDates) add.click();
+  const cnt = snap.find(s => s[0] === 'count' && s[1] !== 'hidden'), cEl = cnt && $('[name=count]', main);
+  if (cEl) { cEl.value = cnt[2]; fire(cEl, 'input'); }
+  const seen = {};
+  grab().forEach(el => {
+    const key = el.name || el.id, n = seen[key] = (seen[key] || 0) + 1, hit = snap.filter(s => s[0] === key)[n - 1];
+    if (!hit) return;
+    if (el.type === 'checkbox') { el.checked = hit[2]; } else if (el.type === 'radio') { el.checked = hit[2]; } else if (el.type !== 'hidden') { el.value = hit[2]; }
+    fire(el, 'input'); if (el.type === 'checkbox') fire(el, 'change');
+  });
+}
+function switchLang(code) {
+  const snap = snapshotForm();
+  state.lang = code; document.documentElement.lang = state.lang; AM.save(); AM.render(true);
+  restoreForm(snap);
+}
+
 /* ---- global interactions ---- */
 const closeMenu = () => { const el = $('#sidebar'); const inst = el && window.bootstrap && bootstrap.Offcanvas.getInstance(el); if (inst) inst.hide(); };
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-act]'), lang = e.target.closest('[data-lang]');
-  if (lang) { state.lang = lang.dataset.lang; document.documentElement.lang = state.lang; AM.save(); AM.render(true); return; }
+  if (lang) { switchLang(lang.dataset.lang); return; }
   if (e.target.closest('#sidebar a[href^="#/"]')) closeMenu();
   if (!a) return;
   if (a.dataset.act === 'theme') { state.theme = theme() === 'dark' ? 'light' : 'dark'; AM.save(); applyTheme(); renderShell(); }
   if (a.dataset.act === 'logout') { state.current = null; AM.save(); closeMenu(); AM.notify(t('loggedOut')); AM.go('search'); }
   if (a.dataset.act === 'skip') { const m = $('#main'); m.focus(); m.scrollIntoView(); }
 });
-document.addEventListener('change', e => { if (e.target.id === 'lang') { state.lang = e.target.value; document.documentElement.lang = state.lang; AM.save(); AM.render(true); } });
+document.addEventListener('change', e => { if (e.target.id === 'lang') switchLang(e.target.value); });
 document.addEventListener('am:favs', () => { AM.onFavs && AM.onFavs(); });
 window.addEventListener('hashchange', () => AM.render());
 if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => { if (!state.theme) { applyTheme(); renderShell(); } });

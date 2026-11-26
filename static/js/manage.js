@@ -4,29 +4,30 @@
 const AM = window.AM, { $, $$, esc, t, tn, ic } = AM, state = AM.state;
 
 const PAGE = 5;
-const DEF = { q: '', status: 'all', time: 'all', cat: '', loc: '', min: '', max: '', occ: 'all', sort: 'newest' };
+const DEF = { q: '', status: 'all', time: 'all', cat: '', loc: '', min: '', max: '', ptype: '', occ: 'all', sort: 'newest' };
 let M = { ...DEF }, page = 1;
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const own = () => state.courses.filter(c => c.owner === AM.current().id);
 
-/* occupancy over upcoming sessions */
+/* occupancy over upcoming sessions – same numbers feed the text, the progress bar, the attendee badge and the stats */
 function occupancy(c) {
-  const up = AM.upcomingDates(c), cap = up.length * (+c.capacity || 0), booked = up.reduce((n, d) => n + AM.bookedCount(c.id, d), 0);
-  return { cap, booked, pct: cap ? Math.round(booked / cap * 100) : 0, full: up.some(d => AM.freeSpots(c, d) === 0), freeAny: up.some(d => AM.freeSpots(c, d) > 0), total: AM.courseBookings(c.id).reduce((n, b) => n + b.attendees.length, 0) };
+  const cap = AM.totalPlaces(c), booked = AM.bookedPlaces(c), up = AM.upcomingDates(c);
+  return { cap, booked, pct: cap ? Math.round(booked / cap * 100) : 0, full: up.some(d => AM.freeSpots(c, d) === 0), freeAny: up.some(d => AM.freeSpots(c, d) > 0) };
 }
 function filtered() {
   const tk = norm(M.q).split(/\s+/).filter(Boolean);
   const list = own().filter(c => {
-    const hay = norm(`${c.title} ${c.location} ${c.venue || ''} ${(c.categories || []).join(' ')} ${c.description}`);
+    const hay = norm(`${AM.txAll(c, ['title', 'description', 'venue'])} ${c.location} ${(c.categories || []).map(AM.catNames).join(' ')}`);
     if (!tk.every(w => hay.includes(w))) return false;
     if (M.status !== 'all' && (c.status || 'published') !== M.status) return false;
     const up = AM.upcomingDates(c).length > 0;
     if (M.time === 'upcoming' && !up) return false; if (M.time === 'past' && up) return false;
     if (M.cat && !(c.categories || []).includes(M.cat)) return false;
-    if (M.loc && !norm(`${c.location} ${c.venue || ''}`).includes(norm(M.loc))) return false;
-    if (M.min !== '' && +c.price < +M.min) return false; if (M.max !== '' && +c.price > +M.max) return false;
+    if (M.loc && !norm(`${c.location} ${AM.txAll(c, ['venue'])}`).includes(norm(M.loc))) return false;
+    if (M.ptype && (M.ptype === 'lump') !== (c.priceType === 'lump')) return false;
+    if (!AM.priceInRange(c, AM.priceRange(M.min, M.max))) return false;
     const o = occupancy(c);
-    if (M.occ === 'none' && o.total > 0) return false; if (M.occ === 'some' && o.total === 0) return false;
+    if (M.occ === 'none' && o.booked > 0) return false; if (M.occ === 'some' && o.booked === 0) return false;
     if (M.occ === 'full' && !o.full) return false; if (M.occ === 'free' && !o.freeAny) return false;
     return true;
   });
@@ -34,15 +35,15 @@ function filtered() {
   const cmp = {
     newest: (a, b) => b.created - a.created,
     dateAsc: (a, b) => nd(a).localeCompare(nd(b)),
-    titleAsc: (a, b) => a.title.localeCompare(b.title),
-    titleDesc: (a, b) => b.title.localeCompare(a.title),
-    priceAsc: (a, b) => a.price - b.price, priceDesc: (a, b) => b.price - a.price,
-    booked: (a, b) => occupancy(b).total - occupancy(a).total,
+    titleAsc: (a, b) => AM.tx(a, 'title').localeCompare(AM.tx(b, 'title'), state.lang),
+    titleDesc: (a, b) => AM.tx(b, 'title').localeCompare(AM.tx(a, 'title'), state.lang),
+    priceAsc: (a, b) => AM.cmpPrice(a, b, false), priceDesc: (a, b) => AM.cmpPrice(a, b, true),
+    booked: (a, b) => occupancy(b).booked - occupancy(a).booked,
     rating: (a, b) => AM.ratingOf(b.id).avg - AM.ratingOf(a.id).avg
   }[M.sort] || (() => 0);
   return list.sort(cmp);
 }
-const activeCount = () => ['q', 'cat', 'loc', 'min', 'max'].filter(k => String(M[k]) !== '').length + (M.status !== 'all') + (M.time !== 'all') + (M.occ !== 'all');
+const activeCount = () => ['q', 'cat', 'loc', 'min', 'max', 'ptype'].filter(k => String(M[k]) !== '').length + (M.status !== 'all') + (M.time !== 'all') + (M.occ !== 'all');
 
 function stats() {
   const l = own(), pub = l.filter(c => c.status !== 'draft'), up = l.flatMap(c => AM.upcomingDates(c).map(d => ({ c, d })));
@@ -56,12 +57,12 @@ function row(c) {
   const o = occupancy(c), up = AM.upcomingDates(c), r = AM.ratingOf(c.id), draft = c.status === 'draft';
   return `<article class="course-row" data-id="${esc(c.id)}">
     <a href="#/course/${esc(c.id)}"><img class="cover" loading="lazy" src="${esc(AM.coverOf(c))}" alt=""></a>
-    <div class="min-w-0"><div class="d-flex flex-wrap gap-2 align-items-center mb-1"><h3 class="mb-0 course-title"><a class="plain" href="#/course/${esc(c.id)}">${esc(c.title)}</a></h3>${draft ? `<span class="badge text-bg-warning">${t('draft')}</span>` : `<span class="badge text-bg-success">${t('published')}</span>`}${!up.length ? `<span class="badge text-bg-secondary">${t('ended')}</span>` : ''}</div>
-      <div class="meta meta-row"><span>${ic('pin')} ${esc(c.location)}</span><span>${esc((c.categories || []).join(' · '))}</span><span class="price">${(+c.price) === 0 ? t('freeOfCharge') : AM.priceLabel(c)}</span>${AM.stars(r.avg, r.n)}</div>
+    <div class="min-w-0"><div class="d-flex flex-wrap gap-2 align-items-center mb-1"><h3 class="mb-0 course-title"><a class="plain" href="#/course/${esc(c.id)}">${esc(AM.tx(c, 'title'))}</a></h3>${draft ? `<span class="badge text-bg-warning">${t('draft')}</span>` : `<span class="badge text-bg-success">${t('published')}</span>`}${!up.length ? `<span class="badge text-bg-secondary">${t('ended')}</span>` : ''}</div>
+      <div class="meta meta-row"><span>${ic('pin')} ${esc(c.location)}</span><span>${esc(AM.catLabels(c.categories).join(' · '))}</span><span class="price">${(+c.price) === 0 ? t('freeOfCharge') : AM.priceLabel(c)}</span>${AM.stars(r.avg, r.n)}</div>
       <div class="datechips my-2">${[...(c.dates || [])].sort().slice(0, 5).map(d => `<span class="datechip ${d < AM.today() ? 'full' : ''}">${esc(AM.fmtDate(d, { day: 'numeric', month: 'short' }))}</span>`).join('')}${(c.dates || []).length > 5 ? `<span class="datechip more">+${c.dates.length - 5}</span>` : ''}</div>
-      ${up.length ? `<div class="small muted">${t('placesBooked', { b: o.booked, c: o.cap })}</div><progress class="meter ${o.pct >= 100 ? 'full' : o.pct >= 80 ? 'low' : ''}" max="100" value="${o.pct}" aria-label="${esc(t('occupancy'))}"></progress>` : ''}</div>
+      ${up.length ? `<div class="small muted" title="${esc(t('placesBookedHint'))}">${t('placesBooked', { b: o.booked, c: o.cap })}</div><progress class="meter ${o.pct >= 100 ? 'full' : o.pct >= 80 ? 'low' : ''}" max="100" value="${o.pct}" aria-label="${esc(t('occupancy'))}"></progress>` : ''}</div>
     <div class="side"><a class="btn btn-sm btn-primary" href="#/edit/${esc(c.id)}">${ic('edit')} ${t('edit')}</a>
-      <a class="btn btn-sm btn-outline-secondary" href="#/attendees/${esc(c.id)}">${ic('users')} ${t('participantsView')} <span class="count-pill static">${o.total}</span></a>
+      <a class="btn btn-sm btn-outline-secondary" href="#/attendees/${esc(c.id)}">${ic('users')} ${t('participantsView')} <span class="count-pill static" title="${esc(t('placesBookedHint'))}" aria-label="${esc(t('placesBooked', { b: o.booked, c: o.cap }))}">${o.booked}</span></a>
       <div class="btn-group"><button type="button" class="btn btn-sm btn-outline-secondary" data-act="m-toggle" data-id="${esc(c.id)}" title="${esc(draft ? t('publish') : t('unpublish'))}">${ic(draft ? 'eye' : 'eyeoff')}<span class="d-none d-xl-inline">${draft ? t('publish') : t('unpublish')}</span></button><button type="button" class="btn btn-sm btn-outline-secondary" data-act="m-dup" data-id="${esc(c.id)}" title="${esc(t('duplicate'))}" aria-label="${esc(t('duplicate'))}">${ic('copy')}</button><button type="button" class="btn btn-sm btn-outline-danger" data-act="m-del" data-id="${esc(c.id)}" title="${esc(t('delete'))}" aria-label="${esc(t('delete'))}">${ic('trash')}</button></div></div></article>`;
 }
 function listHtml(items) {
@@ -73,13 +74,14 @@ function listHtml(items) {
 let lastUid = '';
 function manageHtml() {
   if (lastUid !== AM.current().id) { lastUid = AM.current().id; M = { ...DEF }; page = 1; }
-  const cats = [['', t('allCategories')], ...AM.uniq(own().flatMap(c => c.categories || [])).sort().map(x => [x, x])];
+  const cats = [['', t('allCategories')], ...AM.uniq(own().flatMap(c => c.categories || [])).sort((a, b) => AM.catLabel(a).localeCompare(AM.catLabel(b), state.lang)).map(x => [x, AM.catLabel(x)])];
   const inner = `<div class="filters-grid">
     ${AM.fSel(t('sort'), 'sort', [['newest', t('newest')], ['dateAsc', t('dateAsc')], ['titleAsc', t('titleAsc')], ['titleDesc', t('titleDesc')], ['priceAsc', t('priceAsc')], ['priceDesc', t('priceDesc')], ['booked', t('sortMostBooked')], ['rating', t('sortRating')]], M.sort)}
     ${AM.fSel(t('status'), 'status', [['all', t('all')], ['published', t('published')], ['draft', t('draft')]], M.status)}
     ${AM.fSel(t('when'), 'time', [['all', t('all')], ['upcoming', t('upcoming')], ['past', t('ended')]], M.time)}
     ${AM.fSel(t('category'), 'cat', cats, M.cat)}
     ${AM.fIn(t('location'), 'loc', M.loc)}
+    ${AM.fSel(t('priceType'), 'ptype', [['', t('anyPriceType')], ['person', t('perPerson')], ['lump', t('lumpSum')]], M.ptype)}
     ${AM.fSel(t('occupancy'), 'occ', [['all', t('all')], ['none', t('occNone')], ['some', t('occSome')], ['free', t('occFree')], ['full', t('occFull')]], M.occ)}
     <div class="fgroup"><div class="form-label">${t('price')} (CHF)</div><div class="pair"><input class="form-control" data-f="min" type="number" min="0" placeholder="${esc(t('from'))}" aria-label="${esc(t('from'))}" value="${esc(M.min)}"><input class="form-control" data-f="max" type="number" min="0" placeholder="${esc(t('to'))}" aria-label="${esc(t('to'))}" value="${esc(M.max)}"></div></div>
     <div class="fgroup d-flex align-items-end"><button type="button" class="btn btn-outline-secondary w-100" data-clear="all">${t('reset')}</button></div></div>`;
@@ -87,13 +89,19 @@ function manageHtml() {
   ${stats()}
   <div class="searchbar mb-3"><div class="field-wrap">${ic('search')}<input class="form-control" id="mq" data-f="q" type="search" autocomplete="off" placeholder="${esc(t('searchManage'))}" aria-label="${esc(t('searchManage'))}" value="${esc(M.q)}"></div></div>
   ${AM.filterPanel('mfilters', inner, activeCount(), 'mb-3')}
-  <div class="toolbar"><span class="result-count" id="mcount"></span></div><div id="mlist"></div>
+  <div id="mhint" aria-live="polite"></div><div class="toolbar"><span class="result-count" id="mcount"></span></div><div id="mlist"></div>
+  <section class="panel mt-4" id="cat-panel"><h2 class="h6">${t('categoryNames')}</h2><p class="muted small">${t('categoryNamesHelp')}</p>${AM.catTrFields(AM.uniq([...AM.allCategories(), ...own().flatMap(c => c.categories || [])]).sort())}<button type="button" class="btn btn-outline-secondary btn-sm mt-3" data-act="m-cat-save">${t('saveCategoryNames')}</button></section>
   <section class="panel import-export mt-4"><h2 class="h6">${t('backupTitle')}</h2><p class="muted small">${t('backupText')}</p><div class="d-flex flex-wrap gap-2"><button type="button" class="btn btn-outline-secondary" data-act="m-export">${ic('download')} ${t('export')}</button><button type="button" class="btn btn-outline-secondary" data-act="m-export-csv">${ic('download')} ${t('exportCsv')}</button><label class="btn btn-outline-secondary mb-0">${ic('upload')} ${t('import')}<input id="importfile" type="file" accept="application/json,.json" hidden></label></div></section></div>`;
 }
 function renderList() {
+  if (!$('#mlist')) return;
   const items = filtered();
   $('#mcount').textContent = tn('nCourses', items.length);
   $('#mlist').innerHTML = listHtml(items);
+  const pr = AM.priceRange(M.min, M.max), notes = [];
+  if (pr.swapped) notes.push(`<div class="alert alert-warning py-2" role="status">${t('priceReversed', { lo: pr.lo, hi: pr.hi })}</div>`);
+  if ((M.sort === 'priceAsc' || M.sort === 'priceDesc') && new Set(items.map(c => c.priceType === 'lump' ? 'l' : 'p')).size > 1) notes.push(`<div class="alert alert-info py-2" role="status">${t('priceSortHint')}</div>`);
+  $('#mhint').innerHTML = notes.join('');
   const pill = $('#manage-page .filter-toggle .count-pill'), n = activeCount(); if (pill) { pill.textContent = n; pill.hidden = !n; }
 }
 function manageMount() {
@@ -126,7 +134,8 @@ document.addEventListener('click', e => {
   const a = e.target.closest('[data-act]'); if (!a) return; const id = a.dataset.id;
   if (a.dataset.act === 'm-del') deleteCourse(id);
   if (a.dataset.act === 'm-toggle') { const c = AM.courseById(id); if (c && AM.isOwner(c)) { c.status = c.status === 'draft' ? 'published' : 'draft'; AM.save(); AM.notify(c.status === 'draft' ? t('unpublished') : t('published2')); AM.render(true); } }
-  if (a.dataset.act === 'm-dup') { const c = AM.courseById(id); if (c && AM.isOwner(c)) { const n = { ...JSON.parse(JSON.stringify(c)), id: AM.uid(), title: `${c.title} (${t('copy')})`, status: 'draft', dates: [AM.addDays(7)], created: Date.now() }; state.courses.push(n); AM.save(); AM.notify(t('duplicated')); AM.go(`edit/${n.id}`); } }
+  if (a.dataset.act === 'm-dup') { const c = AM.courseById(id); if (c && AM.isOwner(c)) { const n = { ...JSON.parse(JSON.stringify(c)), id: AM.uid(), title: `${c.title} (${t('copy')})`, i18n: Object.fromEntries(Object.entries(c.i18n || {}).map(([k, v]) => [k, { ...v, ...(v.title ? { title: `${v.title} (${t('copy')})` } : {}) }])), status: 'draft', dates: [AM.addDays(7)], created: Date.now() }; state.courses.push(n); AM.save(); AM.notify(t('duplicated')); AM.go(`edit/${n.id}`); } }
+  if (a.dataset.act === 'm-cat-save') { AM.readCatTr($('#cat-panel')); if (AM.save()) AM.notify(t('categoryNamesSaved')); }
   if (a.dataset.act === 'm-export') exportCourses();
   if (a.dataset.act === 'm-export-csv') {
     const rows = [[t('title'), t('status'), t('location'), t('categories'), t('price'), t('priceType'), t('capacity'), t('courseDates'), t('startTime'), t('duration')]];
@@ -146,7 +155,8 @@ function sanitizeCourse(c, owner) {
     location: String(c.location || '').slice(0, 120), venue: String(c.venue || '').slice(0, 200),
     price: num(c.price, 0), priceType: c.priceType === 'lump' ? 'lump' : 'person', capacity: Math.round(num(c.capacity, 10, 1)),
     startTime: AM.isTime(c.startTime) ? c.startTime : '10:00', duration: Math.round(num(c.duration, 60, 5)), accessible: !!c.accessible,
-    status: c.status === 'draft' ? 'draft' : 'published',
+    status: c.status === 'draft' ? 'draft' : 'published', baseLang: AM.LANGS.some(l => l.code === c.baseLang) ? c.baseLang : 'en',
+    i18n: c.i18n && typeof c.i18n === 'object' ? Object.fromEntries(Object.entries(c.i18n).filter(([k]) => AM.LANGS.some(l => l.code === k)).map(([k, v]) => [k, Object.fromEntries(['title', 'description', 'venue'].filter(f => v && v[f]).map(f => [f, String(v[f]).slice(0, f === 'description' ? 4000 : 200)]))])) : {},
     dates: AM.uniq((Array.isArray(c.dates) ? c.dates : [c.date].filter(Boolean)).filter(AM.isDateStr)).sort(),
     images: (Array.isArray(c.images) ? c.images : [c.image]).filter(AM.validImg).slice(0, AM.MAX_IMAGES)
   };
@@ -176,10 +186,10 @@ function formHtml({ id }) {
   return `<div class="crumbs"><a href="#/manage">${t('manage')}</a>${ic('right')}<span>${old ? t('editCourse') : t('createCourse')}</span></div>${AM.pageHead(old ? t('editCourse') : t('createCourse'))}
   <form id="course-form" data-id="${esc(c.id || '')}" class="mw-52" novalidate>
     <section class="panel mb-3"><h2 class="h5">${t('basics')}</h2>
-      ${AM.field(t('title'), 'title', c.title || '', 'text', true, 'maxlength="160"')}${AM.area(t('description'), 'description', c.description || '', true, 5)}
-      <div class="mb-3"><label class="form-label" for="f-categories">${t('categories')} <span class="req">*</span></label><input class="form-control" id="f-categories" name="categories" list="cat-list" value="${esc((c.categories || []).join(', '))}" required><datalist id="cat-list">${cats.map(x => `<option value="${esc(x)}">`).join('')}</datalist><div class="form-text">${t('categoriesHelp')}</div></div></section>
+      <h3 class="h6">${t('translations')} <span class="req" aria-hidden="true">*</span></h3>${AM.i18nTabs(c, [{ name: 'title', label: t('title'), max: 160 }, { name: 'description', label: t('description'), rows: 5 }, { name: 'venue', label: t('venueLang') }])}
+      <div class="mb-3"><label class="form-label" for="f-categories">${t('categories')} <span class="req">*</span></label><input class="form-control" id="f-categories" name="categories" list="cat-list" value="${esc((c.categories || []).join(', '))}" required><datalist id="cat-list">${cats.map(x => `<option value="${esc(x)}">`).join('')}</datalist><div class="form-text">${t('categoriesHelp')}</div></div><div id="cat-tr"><div class="form-label mb-1">${t('newCategoryNames')}</div>${AM.catTrFields(c.categories || [], 'in-form')}</div></section>
     <section class="panel mb-3"><h2 class="h5">${t('whereWhen')}</h2>
-      <div class="pair">${AM.field(t('courseLocation'), 'location', c.location || '', 'text', true)}${AM.field(t('venue'), 'venue', c.venue || '')}</div>
+      <div>${AM.field(t('courseLocation'), 'location', c.location || '', 'text', true)}</div>
       <div class="pair">${AM.field(t('startTime'), 'startTime', c.startTime || '10:00', 'time', true)}${AM.field(t('duration'), 'duration', c.duration || 60, 'number', true, 'min="5" max="600" step="5"')}</div>
       <fieldset class="date-editor"><legend>${t('courseDates')} <span class="req">*</span></legend><div id="date-fields">${dates.map(d => dateRow(d, !old || !(old.dates || []).includes(d))).join('')}</div>
         <div class="d-flex flex-wrap gap-2 align-items-center"><button type="button" class="btn btn-outline-secondary btn-sm" id="add-date">${ic('plus')} ${t('addDate')}</button><span class="muted small ms-2">${t('repeatWeekly')}</span><input class="form-control form-control-sm" id="repeat-n" type="number" min="1" max="12" value="4" style="width:4.5rem" aria-label="${esc(t('repeatWeeks'))}"><button type="button" class="btn btn-outline-secondary btn-sm" id="repeat-btn">${t('addWeeks')}</button></div></fieldset>
@@ -211,12 +221,18 @@ function formMount({ id }) {
     else if (mk) { const [x] = formImages.splice(+mk.dataset.i, 1); formImages.unshift(x); } else return;
     $('#img-area').innerHTML = imagesHtml();
   };
+  const catIn = $('#f-categories'), catBox = $('#cat-tr');
+  const refreshCat = () => { const over = AM.collectCatTr(catBox), cats = AM.splitList(catIn.value); catBox.innerHTML = cats.length ? `<div class="form-label mb-1">${t('newCategoryNames')}</div>${AM.catTrFields(cats, 'in-form', over)}` : ''; };
+  catIn.addEventListener('change', refreshCat); catIn.addEventListener('blur', refreshCat);
+  refreshCat();
   f.onsubmit = e => { e.preventDefault(); saveCourse(f, id); };
 }
 function saveCourse(f, id) {
   const d = new FormData(f), old = state.courses.find(c => c.id === id);
   const dates = AM.uniq(d.getAll('dates').filter(Boolean)).sort(), err = m => AM.notify(m, 'error');
-  const title = d.get('title').trim(), description = d.get('description').trim(), categories = AM.splitList(d.get('categories')), location = d.get('location').trim();
+  const tr = AM.readI18n(d, ['title', 'description', 'venue'], ['title', 'description']);
+  if (!tr) return err(t('translationNeeded'));
+  const { title, description } = tr.base, categories = AM.splitList(d.get('categories')), location = d.get('location').trim();
   const price = +d.get('price'), capacity = Math.round(+d.get('capacity')), duration = Math.round(+d.get('duration')), startTime = d.get('startTime');
   if (!title || !description || !location || !categories.length) return err(t('fillRequired'));
   if (!(price >= 0)) return err(t('priceInvalid'));
@@ -231,8 +247,9 @@ function saveCourse(f, id) {
     const over = dates.filter(x => x >= AM.today() && AM.bookedCount(old.id, x) > capacity);
     if (over.length) return err(t('capacityBelowBooked', { dates: over.map(x => AM.fmtDate(x)).join(', ') }));
   }
-  const item = { title, description, categories, location, venue: d.get('venue').trim(), price, priceType: d.get('priceType') === 'lump' ? 'lump' : 'person', capacity, startTime, duration, accessible: !!d.get('accessible'), status: d.get('status') === 'draft' ? 'draft' : 'published', dates, images: [...formImages] };
+  const item = { title, description, categories, location, venue: tr.base.venue, i18n: tr.i18n, baseLang: tr.baseLang, price, priceType: d.get('priceType') === 'lump' ? 'lump' : 'person', capacity, startTime, duration, accessible: !!d.get('accessible'), status: d.get('status') === 'draft' ? 'draft' : 'published', dates, images: [...formImages] };
   if (old) Object.assign(old, item); else state.courses.push({ id: AM.uid(), owner: AM.current().id, created: Date.now(), ...item });
+  AM.readCatTr($('#cat-tr'));
   if (!AM.save()) return;
   AM.notify(t('courseSaved')); AM.go('manage');
 }
@@ -242,18 +259,18 @@ AM.views.edit = { role: 'provider', owns: true, title: () => t('editCourse'), ht
 /* ---- attendees ---- */
 let attDate = '';
 function attendeeRows(c, date) {
-  return AM.courseBookings(c.id).filter(b => b.dates.includes(date)).flatMap(b => b.attendees.map((name, i) => ({ name, b, booker: AM.userById(b.user), first: i === 0 })));
+  return AM.courseBookings(c.id).filter(b => b.dates.includes(date)).flatMap(b => b.attendees.map((name, i) => ({ name, b, booker: AM.bookerOf(b), first: i === 0 })));
 }
 function attHtml({ id }) {
   const c = AM.courseById(id);
   if (!c || !AM.isOwner(c)) return AM.pageHead(t('participantsView')) + AM.empty(t('notFound'), 'users', `<a class="btn btn-primary btn-sm" href="#/manage">${t('manage')}</a>`);
   const dates = [...c.dates].sort(); if (!dates.includes(attDate)) attDate = AM.nextDate(c) || dates[dates.length - 1];
   const rows = attendeeRows(c, attDate);
-  return `<div id="att-page" data-id="${esc(c.id)}"><div class="crumbs"><a href="#/manage">${t('manage')}</a>${ic('right')}<a href="#/course/${esc(c.id)}">${esc(c.title)}</a>${ic('right')}<span>${t('participantsView')}</span></div>
-  ${AM.pageHead(t('participantsView'), c.title, `<button class="btn btn-outline-secondary d-print-none" data-act="att-csv" data-id="${esc(c.id)}">${ic('download')} CSV</button> <button class="btn btn-outline-secondary d-print-none" data-act="print">${ic('print')} ${t('print')}</button>`)}
+  return `<div id="att-page" data-id="${esc(c.id)}"><div class="crumbs"><a href="#/manage">${t('manage')}</a>${ic('right')}<a href="#/course/${esc(c.id)}">${esc(AM.tx(c, 'title'))}</a>${ic('right')}<span>${t('participantsView')}</span></div>
+  ${AM.pageHead(t('participantsView'), AM.tx(c, 'title'), `<button class="btn btn-outline-secondary d-print-none" data-act="att-csv" data-id="${esc(c.id)}">${ic('download')} CSV</button> <button class="btn btn-outline-secondary d-print-none" data-act="print">${ic('print')} ${t('print')}</button>`)}
   <div class="nav-pills nav d-print-none" role="tablist">${dates.map(d => `<button type="button" class="nav-link ${d === attDate ? 'active' : ''}" role="tab" aria-selected="${d === attDate}" data-att="${d}">${esc(AM.fmtDate(d, { weekday: 'short', day: 'numeric', month: 'short' }))} <span class="count-pill static">${AM.bookedCount(c.id, d)}</span></button>`).join('')}</div>
   <h2 class="h5">${esc(AM.fmtLong(attDate))} · ${esc(AM.timeRange(c))}</h2><p class="muted">${t('placesBooked', { b: AM.bookedCount(c.id, attDate), c: c.capacity })}</p>
-  ${rows.length ? `<div class="table-responsive"><table class="table"><thead><tr><th>#</th><th>${t('name')}</th><th>${t('bookedBy')}</th><th>${t('phone')}</th><th>${t('reference')}</th><th>${t('noteToProvider')}</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td class="num">${i + 1}</td><td><strong>${esc(r.name)}</strong></td><td>${esc(r.booker?.name || '—')}<div class="small muted">${esc(r.booker?.email || '')}</div></td><td>${esc(r.b.phone || r.booker?.phone || '—')}</td><td class="num"><a href="#/booking/${esc(r.b.id)}">${esc(r.b.ref)}</a></td><td>${r.first ? esc(r.b.note || '') : ''}</td></tr>`).join('')}</tbody></table></div>` : AM.empty(t('noAttendees'), 'users')}</div>`;
+  ${rows.length ? `<div class="table-responsive"><table class="table"><thead><tr><th>#</th><th>${t('name')}</th><th>${t('bookedBy')}</th><th>${t('phone')}</th><th>${t('reference')}</th><th>${t('noteToProvider')}</th></tr></thead><tbody>${rows.map((r, i) => `<tr><td class="num">${i + 1}</td><td><strong>${esc(r.name)}</strong></td><td>${esc(r.booker?.name || '—')}${r.booker?.guest ? ` <span class="badge text-bg-secondary">${t('guest')}</span>` : ''}<div class="small muted">${esc(r.booker?.email || '')}</div></td><td>${esc(r.b.phone || r.booker?.phone || '—')}</td><td class="num"><a href="#/booking/${esc(r.b.id)}">${esc(r.b.ref)}</a></td><td>${r.first ? esc(r.b.note || '') : ''}</td></tr>`).join('')}</tbody></table></div>` : AM.empty(t('noAttendees'), 'users')}</div>`;
 }
 function attMount() {
   const pg = $('#att-page'); if (!pg) return;

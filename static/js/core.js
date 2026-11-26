@@ -58,6 +58,7 @@ const ICONS = {
   accessible: '<circle cx="12" cy="4.5" r="1.8"/><path d="M12 8v6h5l2 5"/><path d="M8.5 11.5A5 5 0 1 0 15 18"/>',
   eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
   eyeoff: '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>',
+  phone: '<path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7A2 2 0 0 1 22 16.92z"/>',
   home: '<path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
   chart: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>',
   grid: '<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>'
@@ -68,6 +69,37 @@ AM.ic = ic;
 /* ---------- state ---------- */
 const STORE = 'activematch.v4', OLD_STORE = 'activematch.v3';
 const state = AM.state = {};
+
+/* German texts for the demo content (base texts are English). Users can edit/add translations in the forms. */
+const LANGS = [{ code: 'en', label: 'English', short: 'EN' }, { code: 'de', label: 'Deutsch', short: 'DE' }];
+AM.LANGS = LANGS;
+const SEED_CAT_DE = { 'Movement': 'Bewegung', 'Health': 'Gesundheit', 'Creative workshops': 'Kreativ-Workshops', 'Arts': 'Kunst', 'Music': 'Musik', 'Social': 'Geselligkeit', 'Mind': 'Kopf & Gedächtnis', 'Digital': 'Digital', 'Nature': 'Natur', 'Dance': 'Tanz' };
+const SEED_COURSE_DE = {
+  c1: { title: 'Sanfte Bewegung & Gleichgewicht', description: 'Ein freundliches Bewegungstraining für Gleichgewicht, Beweglichkeit und mehr Sicherheit im Alltag. Die Übungen lassen sich an jede Verfassung anpassen und werden stehend oder sitzend ausgeführt.' },
+  c2: { title: 'Kreativer Nachmittag: Aquarellmalen', description: 'Entdecken Sie Farben und Ihre kreative Seite in entspannter Runde. Alle Materialien sind inbegriffen, Vorkenntnisse braucht es keine.' },
+  c3: { title: 'Gemeinsam singen: Evergreens', description: 'Ein fröhlicher Musiknachmittag mit bekannten Liedern, Rhythmus und schönen Erinnerungen. Liedtexte im Grossdruck liegen bereit.' },
+  c4: { title: 'Stuhl-Yoga', description: 'Sanftes Yoga ganz auf dem Stuhl: Atmen, Dehnen und Entspannen. Ideal, wenn Stehen mühsam ist.' },
+  c5: { title: 'Tai-Chi am See', description: 'Langsame, fliessende Bewegungen am Seeufer (bei schlechtem Wetter drinnen). Gut für Gleichgewicht und innere Ruhe.' },
+  c6: { title: 'Smartphone-Café', description: 'Bringen Sie Ihr Handy oder Tablet mit und stellen Sie Ihre Fragen: Nachrichten, Fotos, Videoanrufe und sicher unterwegs im Netz.' },
+  c7: { title: 'Gedächtnisspiele & Gehirnjogging', description: 'Spielerische Übungen für Aufmerksamkeit, Gedächtnis und Wortfindung in entspannter Runde, anschliessend Kaffee.' },
+  c8: { title: 'Gartennachmittag: Kräuter & Balkon', description: 'Bepflanzen Sie Ihre eigene Kräuterkiste und erfahren Sie, wie sie auf Balkon oder Fensterbank gedeiht. Erde, Töpfe und Pflanzen sind inbegriffen.' },
+  c9: { title: 'Volkstanz für Einsteiger', description: 'Einfache Volkstänze im Sitzen und Stehen zu Live-Akkordeonmusik. Weder Partner noch Vorkenntnisse nötig.' },
+  c10: { title: 'Herbstspaziergang mit Plaudern', description: 'Ein gemütlicher, geführter Spaziergang mit Plauderpausen. Entwurf – noch nicht veröffentlicht.' }
+};
+const SEED_USER_DE = {
+  'demo-provider': { description: 'Wir schaffen Bewegung, Kreativität und Begegnung für ältere Menschen – inklusiv und mit Herz. Unsere Kursleitenden sind im Umgang mit unterschiedlichen Fähigkeiten geschult, jede Stunde lässt sich an die Gruppe anpassen.' },
+  'demo-provider-2': { description: 'Kleine Kurse rund um den Zürichsee: sanfter Sport, Gärtnern, Gedächtnistraining und digitale Alltagshilfe. Freundlich, geduldig und immer in kleinen Gruppen.' }
+};
+const seedCatTr = () => Object.fromEntries(Object.entries(SEED_CAT_DE).map(([k, v]) => [k, { de: v }]));
+/* fill in German demo texts / category names where they are missing (older saved data, restored backups) */
+function upgrade(x) {
+  x.catTr = x.catTr && typeof x.catTr === 'object' ? x.catTr : {};
+  Object.entries(seedCatTr()).forEach(([k, v]) => { if (!(k in x.catTr)) x.catTr[k] = v; });
+  (x.courses || []).forEach(c => { if (!c.i18n) c.i18n = SEED_COURSE_DE[c.id] && /^c\d+$/.test(c.id) ? { de: { ...SEED_COURSE_DE[c.id] } } : {}; });
+  (x.users || []).forEach(u => { if (u.role === 'provider' && !u.i18n) u.i18n = SEED_USER_DE[u.id] ? { de: { ...SEED_USER_DE[u.id] } } : {}; });
+  return x;
+}
+AM.upgrade = upgrade;
 
 const seed = () => {
   const d = n => addDays(n);
@@ -108,7 +140,7 @@ const seed = () => {
     rv('r7', 'c5', 'Erika T.', 4, 'Very relaxing. Bring a jacket in autumn.', 6),
     rv('r8', 'c6', 'Beat M.', 4, 'Patient and practical. I finally understand video calls.', 15)
   ];
-  return { version: 4, lang: 'en', theme: null, current: null, users, courses, bookings, favorites: [], reviews };
+  return upgrade({ version: 4, lang: 'en', theme: null, current: null, users, courses, bookings, favorites: [], reviews });
 };
 
 const totalFor = (c, count, nDates) => c.priceType === 'lump' ? (+c.price || 0) * nDates : (+c.price || 0) * count * nDates;
@@ -126,13 +158,13 @@ function migrate(old) {
     out.courses.push(...s.courses.filter(c => c.owner === 'demo-provider-2'));
   }
   out.reviews = s.reviews.filter(r => out.courses.some(c => c.id === r.courseId));
-  return out;
+  return upgrade(out);
 }
 
 function load() {
   try {
     const raw = localStorage.getItem(STORE);
-    if (raw) { const x = JSON.parse(raw); if (x && x.version === 4) return x; }
+    if (raw) { const x = JSON.parse(raw); if (x && x.version === 4) return upgrade(x); }
     const old = localStorage.getItem(OLD_STORE);
     if (old) { const x = JSON.parse(old); if (x && x.version === 3) return migrate(x); }
   } catch (e) { console.warn('Could not read saved ActiveMatch data', e); }
@@ -150,14 +182,15 @@ function resetAll(keepLang = true) { const lang = state.lang, theme = state.them
 Object.assign(AM, { save, replaceState, resetAll, load, seed, STORE });
 
 /* ---------- i18n + formatting ---------- */
+const langIdx = () => Math.max(0, LANGS.findIndex(l => l.code === state.lang));
 function t(key, vars) {
   const e = AM.T && AM.T[key];
-  let s = e ? (e[state.lang === 'de' ? 1 : 0] ?? e[0]) : (console.warn('missing i18n key', key), key);
+  let s = e ? (e[langIdx()] || e[0]) : (console.warn('missing i18n key', key), key);
   if (vars) s = s.replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
   return s;
 }
 const tn = (key, n) => t(n === 1 ? key + '_one' : key, { n });
-const locale = () => state.lang === 'de' ? 'de-CH' : 'en-GB';
+const locale = () => ({ de: 'de-CH', en: 'en-GB' }[state.lang] || state.lang);
 const fmtDate = (d, o) => d ? parseYmd(d).toLocaleDateString(locale(), o || { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
 const fmtLong = d => parseYmd(d).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 const endTime = (start, dur) => { if (!isTime(start)) return ''; const [h, m] = start.split(':').map(Number), tot = h * 60 + m + (+dur || 0); return `${pad(Math.floor(tot / 60) % 24)}:${pad(tot % 60)}`; };
@@ -166,6 +199,63 @@ const money = n => `CHF ${(+n || 0).toFixed(2)}`;
 const priceLabel = c => (+c.price) === 0 ? t('freeOfCharge') : `${money(c.price)} <small>${c.priceType === 'lump' ? t('lump') : t('per')}</small>`;
 const initials = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
 Object.assign(AM, { t, tn, locale, fmtDate, fmtLong, endTime, timeRange, money, priceLabel, initials, totalFor });
+
+/* ---------- translated content (courses, provider profiles, category names) ----------
+   An object keeps its base text (o.title …) plus o.i18n = { de: { title, description, venue }, en: { … } }.
+   tx() returns the text in the current language and falls back to the base text. */
+const tx = (o, f) => { if (!o) return ''; const l = o.i18n && o.i18n[state.lang]; return (l && l[f]) || o[f] || ''; };
+const txAll = (o, fs) => !o ? '' : [...fs.map(f => o[f] || ''), ...Object.values(o.i18n || {}).flatMap(l => fs.map(f => l[f] || ''))].join(' ');
+const catLabel = k => (state.catTr && state.catTr[k] && state.catTr[k][state.lang]) || k;
+const catNames = k => [k, ...Object.values((state.catTr || {})[k] || {})].join(' ');
+const catLabels = list => (list || []).map(catLabel);
+/* editable language tabs for text fields: fields = [{ name, label, rows (textarea) }] */
+function i18nTabs(o, fields) {
+  const base = (o && o.baseLang) || 'en';
+  const val = (code, f) => (o && o.i18n && o.i18n[code] && o.i18n[code][f]) || (o && code === base ? o[f] : '') || '';
+  const filled = code => fields.some(f => val(code, f.name));
+  return `<div class="i18n-block" data-i18n><div class="lang-tabs" role="tablist">${LANGS.map(l => `<button type="button" class="lang-tab ${l.code === state.lang ? 'on' : ''}" role="tab" aria-selected="${l.code === state.lang}" data-langtab="${l.code}">${esc(l.label)}<span class="dot ${filled(l.code) ? 'ok' : ''}" title="${esc(t('filled'))}"></span></button>`).join('')}</div>
+    ${LANGS.map(l => `<div class="lang-pane" data-langpane="${l.code}" ${l.code === state.lang ? '' : 'hidden'}>${fields.map(f => `<div class="mb-3"><label class="form-label" for="f-${f.name}__${l.code}">${esc(f.label)} <span class="muted fw-normal">(${esc(l.short)})</span></label>${f.rows ? `<textarea class="form-control" id="f-${f.name}__${l.code}" name="${f.name}__${l.code}" rows="${f.rows}">${esc(val(l.code, f.name))}</textarea>` : `<input class="form-control" id="f-${f.name}__${l.code}" name="${f.name}__${l.code}" type="text" value="${esc(val(l.code, f.name))}" ${f.max ? `maxlength="${f.max}"` : ''}>`}</div>`).join('')}</div>`).join('')}
+    <div class="form-text">${t('translationsHelp')}</div></div>`;
+}
+/* reads the i18nTabs fields; `required` names must be complete in at least one language. Returns null if not. */
+function readI18n(fd, fields, required) {
+  const i18n = {};
+  LANGS.forEach(l => { const o = {}; fields.forEach(f => { const v = String(fd.get(`${f}__${l.code}`) || '').trim(); if (v) o[f] = v; }); if (Object.keys(o).length) i18n[l.code] = o; });
+  const order = [state.lang, ...LANGS.map(l => l.code).filter(c => c !== state.lang)];
+  const baseLang = order.find(c => i18n[c] && required.every(f => i18n[c][f])) || (required.length ? null : order.find(c => i18n[c]) || state.lang);
+  if (!baseLang) return null;
+  const base = {}; fields.forEach(f => { base[f] = (i18n[baseLang] && i18n[baseLang][f]) || (order.map(c => i18n[c] && i18n[c][f]).find(Boolean)) || ''; });
+  return { i18n, baseLang, base };
+}
+/* category/label names per language */
+function catTrFields(cats, cls = '', over = {}) {
+  if (!cats.length) return '';
+  return `<div class="cattr ${cls}">${cats.map(k => `<div class="cattr-row"><span class="cattr-key">${esc(k)}</span>${LANGS.map(l => `<label class="cattr-in"><span class="visually-hidden">${esc(k)} – ${esc(l.label)}</span><span class="cattr-lang" aria-hidden="true">${esc(l.short)}</span><input class="form-control form-control-sm" type="text" data-cattr="${esc(k)}" data-lang="${l.code}" value="${esc(((over[k] || {})[l.code] ?? ((state.catTr || {})[k] || {})[l.code]) || '')}" placeholder="${esc(k)}"></label>`).join('')}</div>`).join('')}</div>`;
+}
+function readCatTr(root) {
+  state.catTr = state.catTr || {};
+  AM.$$('[data-cattr]', root).forEach(el => { const k = el.dataset.cattr; state.catTr[k] = state.catTr[k] || {}; const v = el.value.trim(); if (v) state.catTr[k][el.dataset.lang] = v; else delete state.catTr[k][el.dataset.lang]; });
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-langtab]'); if (!b) return;
+  const blk = b.closest('[data-i18n]'), code = b.dataset.langtab;
+  AM.$$('[data-langtab]', blk).forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-selected', on); });
+  AM.$$('[data-langpane]', blk).forEach(x => { x.hidden = x.dataset.langpane !== code; });
+});
+const collectCatTr = root => { const o = {}; AM.$$('[data-cattr]', root).forEach(el => { (o[el.dataset.cattr] = o[el.dataset.cattr] || {})[el.dataset.lang] = el.value; }); return o; };
+Object.assign(AM, { tx, txAll, catLabel, catNames, catLabels, i18nTabs, readI18n, catTrFields, readCatTr, collectCatTr });
+
+/* ---------- price helpers ---------- */
+/* a lump sum (whole group) and a price per person are different kinds of price: they are never ranked in one list */
+const priceGroup = c => (+c.price) === 0 ? 0 : (c.priceType === 'lump' ? 2 : 1);
+const cmpPrice = (a, b, desc) => { const rank = g => desc ? [2, 0, 1][g] : g; return (rank(priceGroup(a)) - rank(priceGroup(b))) || (desc ? b.price - a.price : a.price - b.price); };
+const priceRange = (min, max) => {
+  let lo = min === '' || min == null || isNaN(+min) ? null : +min, hi = max === '' || max == null || isNaN(+max) ? null : +max, swapped = false;
+  if (lo !== null && hi !== null && lo > hi) { [lo, hi] = [hi, lo]; swapped = true; }
+  return { lo, hi, swapped };
+};
+const priceInRange = (c, r) => !((r.lo !== null && +c.price < r.lo) || (r.hi !== null && +c.price > r.hi));
+Object.assign(AM, { priceGroup, cmpPrice, priceRange, priceInRange });
 
 /* ---------- notifications ---------- */
 let noticeTimer;
@@ -192,6 +282,12 @@ const upcomingDates = c => (c.dates || []).filter(d => d >= today()).sort();
 const nextDate = c => upcomingDates(c)[0] || null;
 const bookedCount = (courseId, date) => state.bookings.filter(b => b.courseId === courseId && b.status === 'confirmed' && b.dates.includes(date)).reduce((n, b) => n + b.attendees.length, 0);
 const freeSpots = (c, date) => date < today() ? 0 : Math.max(0, (+c.capacity || 0) - bookedCount(c.id, date));
+/* places booked / available across all upcoming sessions: used by the dashboard text, the badge and the stats */
+const bookedPlaces = c => upcomingDates(c).reduce((n, d) => n + bookedCount(c.id, d), 0);
+const totalPlaces = c => upcomingDates(c).length * (+c.capacity || 0);
+const placesLeftText = (c, d) => t('placesLeftOf', { n: freeSpots(c, d), c: +c.capacity || 0 });
+const bookerOf = b => userById(b.user) || (b.guest ? { name: b.guest.name, email: b.guest.email || '', phone: b.guest.phone || '', guest: true } : null);
+const bookingTitle = b => { const c = courseById(b.courseId); return c ? tx(c, 'title') : b.title; };
 const bookableDates = c => upcomingDates(c).filter(d => freeSpots(c, d) > 0);
 const nextBookable = c => bookableDates(c)[0] || null;
 const courseBookings = (courseId, status = 'confirmed') => state.bookings.filter(b => b.courseId === courseId && (!status || b.status === status));
@@ -204,8 +300,8 @@ const providerRating = id => { const ids = state.courses.filter(c => c.owner ===
 const isFav = (type, id) => { const u = current(); return !!u && state.favorites.some(f => f.user === u.id && f.type === type && f.id === id); };
 const toggleFav = (type, id) => { const u = current(); const i = state.favorites.findIndex(f => f.user === u.id && f.type === type && f.id === id); if (i >= 0) state.favorites.splice(i, 1); else state.favorites.push({ user: u.id, type, id }); save(); return i < 0; };
 const canReview = c => { const u = current(); if (!u || u.role === 'provider') return false; return state.bookings.some(b => b.courseId === c.id && b.user === u.id && b.status === 'confirmed' && b.dates.some(d => d < today())); };
-const allCategories = () => uniq(publishedCourses().flatMap(c => c.categories || [])).sort((a, b) => a.localeCompare(b));
-Object.assign(AM, { current, userById, courseById, providerList, providerName, isOwner, publishedCourses, upcomingDates, nextDate, bookedCount, freeSpots, bookableDates, nextBookable, courseBookings, bookingNext, bookingIsPast, canCancel, reviewsFor, ratingOf, providerRating, isFav, toggleFav, canReview, allCategories });
+const allCategories = () => uniq(publishedCourses().flatMap(c => c.categories || [])).sort((a, b) => catLabel(a).localeCompare(catLabel(b), state.lang));
+Object.assign(AM, { bookedPlaces, totalPlaces, placesLeftText, bookerOf, bookingTitle, current, userById, courseById, providerList, providerName, isOwner, publishedCourses, upcomingDates, nextDate, bookedCount, freeSpots, bookableDates, nextBookable, courseBookings, bookingNext, bookingIsPast, canCancel, reviewsFor, ratingOf, providerRating, isFav, toggleFav, canReview, allCategories });
 
 /* ---------- recommendations ("you might like") ---------- */
 function interestProfile() {
@@ -238,10 +334,14 @@ function providerScore(p, prof) {
 Object.assign(AM, { interestProfile, courseScore, providerScore });
 
 /* ---------- images ---------- */
-const COVERS = [['#0f566a', '#cfe5ea'], ['#5b4a8c', '#e2dcf0'], ['#2d6f4b', '#d6ebde'], ['#9a5518', '#f3e2cc'], ['#8f3550', '#f3d9e0'], ['#35599e', '#d9e3f5']];
+/* placeholder covers: small hand-drawn style landscapes (sky, sun, two hills, a few firs), colours from the theme */
+const COVERS = [['#d5e7db', '#f0b429', '#9ccab0', '#3f7a5f', '#245240'], ['#d9e8f2', '#f7c85a', '#96bdd6', '#3d7298', '#264e6c'], ['#f4e6d3', '#ec8a3b', '#dcae8c', '#a8654a', '#6e3f2f'], ['#efdde6', '#f0b429', '#cf9bb2', '#93405f', '#5f2a41'], ['#eaf0cf', '#f2a93a', '#b3cc72', '#628f33', '#3d5f1e']];
 function cover(seedStr) {
-  const h = hash(seedStr), [fg, bg] = COVERS[h % COVERS.length];
-  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 200'><rect width='320' height='200' fill='${bg}'/><circle cx='${60 + h % 200}' cy='${40 + (h >> 3) % 120}' r='${70 + h % 40}' fill='${fg}' opacity='.16'/><circle cx='${240 - (h >> 5) % 120}' cy='${150 - (h >> 7) % 60}' r='${50 + (h >> 2) % 50}' fill='${fg}' opacity='.22'/><path d='M0 170 Q 80 ${130 + h % 30} 160 165 T 320 150 V200 H0Z' fill='${fg}' opacity='.35'/></svg>`;
+  const h = hash(seedStr), [sky, sun, far, near, fir] = COVERS[h % COVERS.length];
+  const sx = 50 + (h >> 2) % 210, sy = 42 + (h >> 5) % 34, f1 = 100 + (h >> 3) % 40, f2 = 128 + (h >> 6) % 34;
+  const tree = (x, y, k) => `<path d='M${x} ${y - 30 * k}l${9 * k} ${30 * k}h-${18 * k}z M${x} ${y - 18 * k}l${12 * k} ${24 * k}h-${24 * k}z' fill='${fir}'/>`;
+  const tx = 30 + (h >> 4) % 220;
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 200' preserveAspectRatio='xMidYMid slice'><rect width='320' height='200' fill='${sky}'/><circle cx='${sx}' cy='${sy}' r='24' fill='${sun}'/><path d='M0 ${f1} C70 ${f1 - 38} 130 ${f1 - 30} 190 ${f1 - 6} S290 ${f1 - 40} 320 ${f1 - 12} V200 H0Z' fill='${far}'/><path d='M0 ${f2 + 30} C80 ${f2 - 6} 170 ${f2 + 8} 240 ${f2 + 20} S300 ${f2 + 8} 320 ${f2 + 14} V200 H0Z' fill='${near}'/>${tree(tx, f2 + 36, 1)}${tree(tx + 26, f2 + 40, .75)}${tree(tx - 24, f2 + 40, .6)}</svg>`;
   return 'data:image/svg+xml,' + encodeURIComponent(svg);
 }
 const imagesOf = o => (o.images && o.images.length) ? o.images : [cover(o.id)];
@@ -304,17 +404,19 @@ function availability(c) {
   if (!upcomingDates(c).length) return `<span class="avail full">${t('ended')}</span>`;
   if (!nb) return `<span class="avail full">${t('fullyBooked')}</span>`;
   const f = freeSpots(c, nb);
-  return `<span class="avail ${f <= 3 ? 'low' : ''}">${tn('placesLeft', f)}</span>`;
+  return `<span class="avail ${f <= 3 ? 'low' : ''}">${placesLeftText(c, nb)}</span>`;
 }
+const stamp = d => `<span class="datestamp" aria-hidden="true"><b>${parseYmd(d).getDate()}</b><span>${esc(parseYmd(d).toLocaleDateString(locale(), { month: 'short' }).replace('.', ''))}</span></span>`;
 function courseCard(c) {
   const nb = nextBookable(c) || nextDate(c), r = ratingOf(c.id), href = `#/course/${esc(c.id)}`;
   return `<article class="course" data-course="${esc(c.id)}">
     <img class="cover" loading="lazy" src="${esc(coverOf(c))}" alt="">
+    ${nb ? stamp(nb) : ''}
     ${(c.images || []).length > 1 ? `<span class="img-count">${ic('image')} ${c.images.length}</span>` : ''}
     ${favBtn('course', c.id)}
     <div class="course-body">
-      <div class="course-cat">${esc((c.categories || []).join(' · '))}${c.accessible ? ` <span class="acc" title="${esc(t('accessible'))}">${ic('accessible')}</span>` : ''}</div>
-      <h3 class="course-title"><a href="${href}">${esc(c.title)}</a></h3>
+      <div class="course-cat">${esc(catLabels(c.categories).join(' · '))}${c.accessible ? ` <span class="acc" title="${esc(t('accessible'))}">${ic('accessible')}</span>` : ''}</div>
+      <h3 class="course-title"><a href="${href}">${esc(tx(c, 'title'))}</a></h3>
       <div class="meta">${ic('pin')}<span>${esc(c.location)}</span><span class="more"><a href="#/provider/${esc(c.owner)}">${esc(providerName(c.owner))}</a></span></div>
       <div class="meta">${ic('calendar')}<span>${nb ? `${esc(fmtDate(nb, { weekday: 'short', day: 'numeric', month: 'short' }))}${c.startTime ? ' · ' + esc(c.startTime) : ''}` : '—'}</span>${upcomingDates(c).length > 1 ? `<span class="more">${tn('moreDates', upcomingDates(c).length - 1)}</span>` : ''}</div>
       <div class="meta">${stars(r.avg, r.n)}</div>
@@ -330,7 +432,7 @@ function providerCard(p) {
       <div class="course-cat">${esc(t('provider'))}</div>
       <h3 class="course-title"><a href="#/provider/${esc(p.id)}">${esc(p.name)}</a></h3>
       <div class="meta">${ic('pin')}<span>${esc(p.address || '—')}</span></div>
-      ${tags((p.activities || []).slice(0, 4))}
+      ${tags(catLabels((p.activities || []).slice(0, 4)))}
       <div class="meta">${stars(r.avg, r.n)}</div>
       <div class="course-foot"><span class="avail">${tn('nUpcomingCourses', n)}</span><a class="btn btn-sm btn-outline-secondary stretched-over" href="#/provider/${esc(p.id)}">${t('viewProfile')}</a></div>
     </div></article>`;
@@ -346,8 +448,8 @@ function pagination(key, page, total, size) {
 const slice = (arr, page, size) => arr.slice((page - 1) * size, page * size);
 const clampPage = (page, total, size) => Math.min(Math.max(1, page), Math.max(1, Math.ceil(total / size)));
 /* collapsible filter/sort panel: always open on desktop, collapsed behind a button on small screens */
-function filterPanel(id, inner, activeCount, cls = '') {
-  return `<div class="filter-wrap ${cls}"><button type="button" class="btn btn-outline-secondary filter-toggle d-lg-none w-100" data-bs-toggle="collapse" data-bs-target="#${id}" aria-expanded="false" aria-controls="${id}">${ic('filter')}<span>${t('filtersAndSort')}</span>${activeCount ? `<span class="count-pill">${activeCount}</span>` : ''}<span class="ms-auto">${ic('down')}</span></button><div class="collapse d-lg-block filter-body" id="${id}">${inner}</div></div>`;
+function filterPanel(id, inner, activeCount, cls = '', lead = '') {
+  return `<div class="filter-wrap ${cls}">${lead ? `<div class="filter-lead">${lead}</div>` : ''}<button type="button" class="btn btn-outline-secondary filter-toggle d-lg-none w-100" data-bs-toggle="collapse" data-bs-target="#${id}" aria-expanded="false" aria-controls="${id}">${ic('filter')}<span>${t('filtersAndSort')}</span>${activeCount ? `<span class="count-pill">${activeCount}</span>` : ''}<span class="ms-auto">${ic('down')}</span></button><div class="collapse d-lg-block filter-body" id="${id}">${inner}</div></div>`;
 }
 Object.assign(AM, { pageHead, panel, empty, tags, stars, favBtn, availability, courseCard, providerCard, pagination, slice, clampPage, filterPanel });
 

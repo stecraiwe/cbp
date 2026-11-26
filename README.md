@@ -14,13 +14,21 @@ Rein browserbasierte Kursplattform (HTML, CSS, JavaScript, lokales Bootstrap). K
 - `coordinator@activematch.demo` – Altersheim-Koordinator
 
 ## Funktionsumfang
-**Suche** – Anbieter oben, Kurse darunter, je mit Titel und Anzahl. Ohne Suche/Filter: personalisierte Vorschläge (Favoriten, Buchungen, Bewertungen, Termine). Pagination, Filter (Kategorie, Anbieter, Ort, Preis, Datum, freie Plätze, Bewertung, barrierefrei, **nur Favoriten**), Sortierung, Filter-Chips. Auf Mobile sind Filter und Sortierung einklappbar.
+**Suche** – Umschalter «Kurse | Anbieter» (Kurse zuerst), «Nur barrierefrei» direkt unter der Suchzeile, Preismodell-Filter (pro Person / Pauschale; Preissortierung mischt die beiden nicht), vertauschter Preisbereich wird erkannt und mit Hinweis korrigiert. Ohne Suche/Filter: personalisierte Vorschläge (Favoriten, Buchungen, Bewertungen, Termine). Pagination, Filter (Kategorie, Anbieter, Ort, Preis, Datum, freie Plätze, Bewertung, barrierefrei, **nur Favoriten**), Sortierung, Filter-Chips. Auf Mobile sind Filter und Sortierung einklappbar.
 **Favoriten** – Herz auf Kurs- und Anbieterkarten sowie Detailseiten.
 **Kurse** – mehrere Bilder (automatisch verkleinert, Titelbild wählbar), Galerie, Uhrzeit/Dauer, Ort/Adresse, Barrierefreiheit, Entwurf/Veröffentlicht, wöchentliche Terminserien, Bewertungen (nach besuchtem Termin), Link kopieren, Termine als `.ics`.
 **Buchungen** – Liste/Kalender-Umschalter (Kalender auch leer sichtbar), Suche, Filter, Sortierung, Pagination, Detailseite mit Referenznummer, Stornierung, `.ics`-Export, Druck, CSV-Export (Anbieter), Badge für neue Buchungen.
 **Kurse verwalten** – Kennzahlen, Suche, Filter (Status, Zeitraum, Kategorie, Ort, Preis, Auslastung), Sortierung, Pagination, Duplizieren, Veröffentlichen/Zurückziehen, Löschen (storniert aktive Buchungen), Teilnehmerliste pro Termin mit CSV/Druck, JSON-Import/Export.
 **Einstellungen** – Konto- **und** Anbieterprofil an einer Stelle (Zahnrad-Icon in der Navbar), Passwort ändern, eigene Daten herunterladen, Konto löschen, Gesamt-Backup/Wiederherstellung, Speicheranzeige.
 **Navigation** – Mobile: Sprache, Hell/Dunkel (Mond/Sonne), Einstellungen und Abmelden im Hamburger-Menü. Zweisprachig (EN/DE), Dark Mode folgt dem System, Tastatur-/Screenreader-Basics.
+
+## Gästebuchung und Telefon
+Ohne Konto kann man als Gast buchen (Name + Telefonnummer, bis 4 Personen). Die Buchungsseite ist über ihren Link erreichbar und erlaubt Stornierung. Anbieter hinterlegen unter *Einstellungen* eine Telefonnummer und Telefonzeiten; beides erscheint im Buchungsfeld («Lieber telefonisch buchen?»).
+
+## Übersetzungen
+- Kurse (Titel, Beschreibung, Ort/Adresse) und Anbieterbeschreibung haben Sprach-Tabs in den Formularen. Fehlt eine Sprache, wird die andere angezeigt.
+- Kategorien: Namen pro Sprache im Kursformular, unter *Kurse verwalten → Kategorienamen* und bei den Aktivitäten im Anbieterprofil.
+- Neue Oberflächensprache: in `core.js` zu `LANGS` hinzufügen und in `i18n.js` jedem Eintrag einen weiteren Text anhängen.
 
 ## Grenzen (ohne Backend)
 - Alle Daten liegen im `localStorage` dieses Browsers (`activematch.v4`; Daten der Vorversion `v3` werden automatisch übernommen). Sie werden nicht mit anderen Geräten/Besuchern geteilt. Bitte regelmässig **Einstellungen → Vollständige Sicherung** nutzen.
@@ -30,4 +38,4 @@ Rein browserbasierte Kursplattform (HTML, CSS, JavaScript, lokales Bootstrap). K
 - Rechtstexte sind Vorlagen und müssen vor produktivem Einsatz geprüft und ergänzt werden (Impressum-Platzhalter).
 
 ## Struktur
-`static/js/`: `i18n.js` (Texte EN/DE), `core.js` (Daten, Hilfsfunktionen, Komponenten), `search.js`, `course.js`, `bookings.js`, `manage.js`, `account.js`, `app.js` (Navigation, Router). `static/app.css` (Design-System), `static/ui.css` (Seitenkomponenten).
+`static/js/`: `i18n.js` (Texte EN/DE), `core.js` (Daten, Hilfsfunktionen, Komponenten), `search.js`, `course.js`, `bookings.js`, `manage.js`, `account.js`, `app.js` (Navigation, Router). `static/app.css` (Design-System), `static/ui.css` (Seitenkomponenten), `static/theme.css` (Farben, Schrift [Figtree, lokal in `static/fonts/`], Hero – hier das Aussehen anpassen: Variablen oben in der Datei).

@@ -43,6 +43,7 @@ Ohne Konto kann man als Gast buchen (Name + Telefonnummer, bis 4 Personen). Die 
 ## Neu in dieser Version
 - **Merkliste:** Herz-Schaltfläche mit Text («Merken»/«Gemerkt»), Hinweis-Meldung, Zähler im Menü und eigene Seite «Gemerkt».
 - **Rollen:** Anbieter sehen keine Empfehlungen oder Suche, sondern ein Dashboard (nächste Termine, neueste Buchungen, Erklärung der Zahlen).
-- **Zahlung:** Monatsrechnung (Standard für Mitglieder), Bezahlung beim Kurs (Gäste) oder Online-Zahlung als Platzhalter mit «Überspringen». Seite «Zahlung & Gebühren» (`#/costs`) erklärt Modell und Gebühren (beispielhaft, 8 % Anbietergebühr).
+- **Zahlung:** Monatsrechnung (Standard für Mitglieder), Bezahlung beim Kurs (Gäste) oder Online-Zahlung als Platzhalter mit «Überspringen». Seite «Zahlung & Gebühren» (`#/costs`) erklärt Modell und Gebühren (beispielhaft, 15 % Buchungsgebühr, die Heime tragen; Anbieter zahlen nichts).
 - **Darstellung:** Schriftgrösse (Normal/Gross/Sehr gross), hoher Kontrast und mehr Abstand – über das «AA»-Symbol, die Einstellungen oder `#/display`. Wird getrennt von den App-Daten gespeichert.
 - **Prototyp-Hinweis** oben auf jeder Seite; Demo-Konten sind als reine Testkonten gekennzeichnet.
+- **Buchungsgebühr:** 15 % (in `core.js`, `FEE_RATE`) nur bei Buchungen über Heim-Konten. Sie ist im angezeigten Preis enthalten, auf jeder Buchung ausgewiesen und wird den Anbietern nicht abgezogen. Private Teilnehmende und Gäste zahlen keine Gebühr.

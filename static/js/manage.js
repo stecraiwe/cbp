@@ -48,9 +48,9 @@ const activeCount = () => ['q', 'cat', 'loc', 'min', 'max', 'ptype'].filter(k =>
 function stats() {
   const l = own(), pub = l.filter(c => c.status !== 'draft'), up = l.flatMap(c => AM.upcomingDates(c).map(d => ({ c, d })));
   const booked = up.reduce((n, x) => n + AM.bookedCount(x.c.id, x.d), 0), cap = up.reduce((n, x) => n + (+x.c.capacity || 0), 0);
-  const rev = state.bookings.filter(b => b.owner === AM.current().id && b.status === 'confirmed').reduce((n, b) => n + (+b.total || 0), 0);
+  const rev = state.bookings.filter(b => b.owner === AM.current().id && b.status === 'confirmed').reduce((n, b) => n + (+AM.received(b) || 0), 0);
   const s = (n, label, extra = '') => `<div class="stat"><span>${n}</span>${label}${extra}</div>`;
-  return `<div class="stats">${s(`${pub.length}<small> / ${l.length}</small>`, t('statPublished'))}${s(up.length, t('statSessions'))}${s(`${booked}<small> / ${cap}</small>`, t('statPlaces'))}${s(esc(AM.money(rev)), t('statRevenue'), `<small class="d-block muted">${t('afterFee', { n: (rev * 0.92).toFixed(2) })}</small>`)}</div>`;
+  return `<div class="stats">${s(`${pub.length}<small> / ${l.length}</small>`, t('statPublished'))}${s(up.length, t('statSessions'))}${s(`${booked}<small> / ${cap}</small>`, t('statPlaces'))}${s(esc(AM.money(rev)), t('statRevenue'), `<small class="d-block muted">${t('noProviderFees')}</small>`)}</div>`;
 }
 
 /* provider home: what is coming up and who booked – instead of recommendations */

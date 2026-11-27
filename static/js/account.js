@@ -201,7 +201,7 @@ AM.views.display = { public: true, title: () => t('displayTitle'), html: () => A
 
 /* ---- payment & fees ---- */
 const costBlock = (h, b) => `<section class="panel cost-block"><h2 class="h5">${t(h)}</h2><p class="mb-0">${t(b)}</p></section>`;
-AM.views.costs = { public: true, title: () => t('costsTitle'), html: () => `<div class="mw-52">${AM.pageHead(t('costsTitle'), t('costsIntro'))}<div class="alert alert-info" role="note">${t('costsProto')}</div>${costBlock('costsH1', 'costsB1')}${costBlock('costsH2', 'costsB2')}${costBlock('costsH3', 'costsB3')}${costBlock('costsH4', 'costsB4')}</div>` };
+AM.views.costs = { public: true, title: () => t('costsTitle'), html: () => `<div class="mw-52">${AM.pageHead(t('costsTitle'), t('costsIntro'))}<div class="alert alert-info" role="note">${t('costsProto')}</div>${costBlock('costsH1', 'costsB1')}${costBlock('costsH5', 'costsB5')}${costBlock('costsH2', 'costsB2')}${costBlock('costsH3', 'costsB3')}${costBlock('costsH4', 'costsB4')}</div>` };
 
 /* ---- legal pages ---- */
 const legal = k => ({ title: () => t(k), public: true, html: () => AM.pageHead(t(k)) + `<div class="panel mw-52 legal-text"><p>${t('legalIntro')}</p><p class="pre-line">${t(k === 'terms' ? 'termsText' : k === 'privacy' ? 'privacyText' : 'imprintText')}</p><p class="legal-warning">${t('legalNote')}</p></div>` });

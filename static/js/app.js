@@ -113,8 +113,8 @@ function restoreForm(snap) {
   /* dynamic rows first: extra course dates, then the people count (which builds the name fields) */
   const wantDates = snap.filter(s => s[0] === 'dates' && s[1] === 'date').length, add = $('#add-date');
   if (add) while ($$('[name=dates][type=date]', main).length < wantDates) add.click();
-  const cnt = snap.find(s => s[0] === 'count' && s[1] !== 'hidden'), cEl = cnt && $('[name=count]', main);
-  if (cEl) { cEl.value = cnt[2]; fire(cEl, 'input'); }
+  const wantNames = snap.filter(s => s[0] === 'name').length, addP = $('#add-person');
+  if (addP) while ($$('[name=name]', main).length < wantNames && !addP.disabled) addP.click();
   const seen = {};
   grab().forEach(el => {
     const key = el.name || el.id, n = seen[key] = (seen[key] || 0) + 1, hit = snap.filter(s => s[0] === key)[n - 1];

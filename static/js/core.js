@@ -95,6 +95,7 @@ const seedCatTr = () => Object.fromEntries(Object.entries(SEED_CAT_DE).map(([k, 
 function upgrade(x) {
   x.catTr = x.catTr && typeof x.catTr === 'object' ? x.catTr : {};
   Object.entries(seedCatTr()).forEach(([k, v]) => { if (!(k in x.catTr)) x.catTr[k] = v; });
+  (x.bookings || []).forEach(b => { if (b.base === undefined) { const co = (x.users || []).find(u => u.id === b.user && u.role === 'coordinator'); b.base = b.total; b.fee = co ? Math.round(b.total * 0.15 * 100) / 100 : 0; b.total = Math.round((b.base + b.fee) * 100) / 100; } });
   (x.courses || []).forEach(c => { if (!c.i18n) c.i18n = SEED_COURSE_DE[c.id] && /^c\d+$/.test(c.id) ? { de: { ...SEED_COURSE_DE[c.id] } } : {}; });
   (x.users || []).forEach(u => { if (u.role === 'provider' && !u.i18n) u.i18n = SEED_USER_DE[u.id] ? { de: { ...SEED_USER_DE[u.id] } } : {}; });
   return x;
@@ -143,6 +144,13 @@ const seed = () => {
   return upgrade({ version: 4, lang: 'en', theme: null, current: null, users, courses, bookings, favorites: [], reviews });
 };
 
+/* booking fee: set by the platform, paid by care homes only, included in the price they see; providers always receive the base price */
+const FEE_RATE = 0.15;
+const feeRateFor = u => u && u.role === 'coordinator' ? FEE_RATE : 0;
+const round2 = n => Math.round(n * 100) / 100;
+const priceParts = (c, count, nDates, u) => { const base = round2(totalFor(c, count, nDates)), fee = round2(base * feeRateFor(u)); return { base, fee, total: round2(base + fee), rate: feeRateFor(u) }; };
+const unitWithFee = (c, u) => round2((+c.price || 0) * (1 + feeRateFor(u)));
+const received = b => b.base ?? b.total;   /* what the provider gets */
 const totalFor = (c, count, nDates) => c.priceType === 'lump' ? (+c.price || 0) * nDates : (+c.price || 0) * count * nDates;
 
 function migrate(old) {
@@ -203,7 +211,7 @@ const favCount = () => { const u = current(); return u ? state.favorites.filter(
 const PAY = { invoice: 'payStatusInvoice', site: 'payStatusSite', paid: 'payStatusPaid', open: 'payStatusOpen' };
 const payLabel = b => t(PAY[b.payment] || 'payStatusSite');
 const initials = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
-Object.assign(AM, { isProvider, home, favCount, payLabel, t, tn, locale, fmtDate, fmtLong, endTime, timeRange, money, priceLabel, initials, totalFor });
+Object.assign(AM, { FEE_RATE, feeRateFor, priceParts, unitWithFee, received, isProvider, home, favCount, payLabel, t, tn, locale, fmtDate, fmtLong, endTime, timeRange, money, priceLabel, initials, totalFor });
 
 /* ---------- translated content (courses, provider profiles, category names) ----------
    An object keeps its base text (o.title …) plus o.i18n = { de: { title, description, venue }, en: { … } }.

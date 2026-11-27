@@ -353,3 +353,14 @@ html[data-size="large"] .page, html[data-size="xl"] .page { max-width: 100%; }
 }
 @media (min-width: 576px) { .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); } .stat { white-space: normal; } .stat span { white-space: nowrap; } }
 @media (max-width: 575.98px) { #search-page .hero .sun { display: none; } #search-page .hero h1 { padding-right: 0; } .hero-eyebrow { font-size: .75rem; margin-bottom: .25rem; } }
+
+/* names list + fee breakdown */
+.name-row { display: flex; gap: .5rem; margin-bottom: .5rem; }
+.name-row .form-control { flex: 1; min-width: 0; }
+.name-remove { flex: none; width: 2.9rem; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.req { color: var(--c-bad); font-weight: 800; }
+.fee-note { margin-top: .5rem; font-size: .875rem; color: var(--c-muted); background: var(--c-sun-soft); border-left: 4px solid var(--c-sun); padding: .45rem .65rem; border-radius: 3px; }
+.breakdown { padding: .6rem 1.1rem 0; font-size: .9375rem; color: var(--c-muted); }
+.breakdown:empty { display: none; }
+.bd-row { display: flex; justify-content: space-between; padding: .1rem 0; }
+@media (max-width: 991.98px) { .name-remove { width: 44px; min-height: 44px; } }

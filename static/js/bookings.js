@@ -31,7 +31,7 @@ function filtered() {
     next: (a, b) => { const x = key(a), y = key(b); return (x[0] - y[0]) || (x[1] - y[1]); },
     newest: (a, b) => b.created - a.created,
     title: (a, b) => AM.bookingTitle(a).localeCompare(AM.bookingTitle(b), state.lang),
-    total: (a, b) => b.total - a.total
+    total: (a, b) => (isProvider() ? AM.received(b) - AM.received(a) : b.total - a.total)
   }[B.sort] || (() => 0);
   return list.sort(cmp);
 }
@@ -48,7 +48,7 @@ function card(b) {
       <div class="meta">${ic('users')}<span>${esc(b.attendees.join(', '))}</span></div>
       ${p ? `<div class="meta">${ic('user')}<span>${t('bookedBy')}: ${esc(booker?.name || '—')}${booker?.guest ? ` (${t('guest')})` : ''}${booker?.email ? ` (<a href="mailto:${esc(booker.email)}">${esc(booker.email)}</a>)` : ''}</span></div>` : `<div class="meta">${ic('home')}<a href="#/provider/${esc(b.owner)}">${esc(AM.providerName(b.owner))}</a></div>`}
     </div>
-    <div class="booking-side"><strong class="num">${esc(AM.money(b.total))}</strong>
+    <div class="booking-side"><strong class="num">${esc(AM.money(p ? AM.received(b) : b.total))}</strong>${b.fee > 0 && !p ? `<small class="muted">${t('feeIncluded', { pct: Math.round((b.feeRate || AM.FEE_RATE) * 100) })}</small>` : ''}
       <div class="d-flex flex-wrap gap-2 justify-content-end"><a class="btn btn-sm btn-outline-secondary" href="#/booking/${esc(b.id)}">${t('details')}</a>
       ${b.status === 'confirmed' ? `<button type="button" class="btn btn-sm btn-outline-secondary" data-act="ics" data-id="${esc(b.id)}" title="${esc(t('addToCalendar'))}">${ic('calendar')}<span class="d-none d-sm-inline">.ics</span></button>` : ''}
       ${AM.canCancel(b) ? `<button type="button" class="btn btn-sm btn-outline-danger" data-act="cancel" data-id="${esc(b.id)}">${t('cancelBooking')}</button>` : ''}</div></div></article>`;
@@ -148,7 +148,7 @@ document.addEventListener('click', e => {
   if (act === 'ics-all') { const l = mine().filter(b => b.status === 'confirmed' && b.dates.some(d => d >= AM.today())); if (!l.length) return AM.notify(t('nothingToExport'), 'error'); AM.download('activematch-bookings.ics', 'text/calendar', AM.icsFor(l, true)); }
   if (act === 'csv-bookings') {
     const rows = [[t('reference'), t('course'), t('date'), t('status'), t('name'), t('email'), t('phone'), t('bookingPeople'), t('total'), t('payment')]];
-    mine().forEach(b => { const u = bookerOf(b); b.dates.forEach(d => rows.push([b.ref, b.title, d, t(b.status), u?.name || '', u?.email || '', b.phone || u?.phone || '', b.attendees.join('; '), b.total, AM.payLabel(b)])); });
+    mine().forEach(b => { const u = bookerOf(b); b.dates.forEach(d => rows.push([b.ref, b.title, d, t(b.status), u?.name || '', u?.email || '', b.phone || u?.phone || '', b.attendees.join('; '), AM.received(b), AM.payLabel(b)])); });
     AM.download('activematch-bookings.csv', 'text/csv', AM.csv(rows));
   }
   if (act === 'print') window.print();
@@ -179,7 +179,7 @@ function detailHtml({ id }) {
     ${row(t('bookedOn'), esc(new Date(b.created).toLocaleString(AM.locale(), { dateStyle: 'medium', timeStyle: 'short' })))}
     ${b.status === 'cancelled' && b.cancelledAt ? row(t('cancelledOn'), esc(new Date(b.cancelledAt).toLocaleString(AM.locale(), { dateStyle: 'medium', timeStyle: 'short' })) + ` (${b.cancelledBy === 'provider' ? t('byProvider') : t('byParticipant')})`) : ''}
   </dl></section></div>
-  <aside><div class="summary"><h2 class="h5 mb-3">${t('payment')}</h2>${perLine ? `<div class="d-flex justify-content-between small muted mb-1"><span>${esc(perLine)}</span></div>` : ''}<div class="d-flex justify-content-between align-items-baseline"><span>${t('total')}</span><span class="price-big">${esc(AM.money(b.total))}</span></div><div class="paystate ${b.payment === 'paid' ? 'ok' : ''}"><strong>${esc(AM.payLabel(b))}</strong>${b.payment === 'open' && !prov && b.status === 'confirmed' ? `<a class="btn btn-primary btn-sm mt-2 w-100" href="#/pay/${esc(b.id)}">${t('payCompleteBtn')}</a>` : ''}</div><p class="policy">${t('payAtProvider')} <a href="#/costs">${t('costsLink')}</a></p>
+  <aside><div class="summary"><h2 class="h5 mb-3">${prov ? t('statRevenue') : t('payment')}</h2>${perLine ? `<div class="d-flex justify-content-between small muted mb-1"><span>${esc(perLine)}</span></div>` : ''}${b.fee > 0 ? (prov ? `<div class="d-flex justify-content-between mb-1"><span>${t('basePrice')}</span><strong>${esc(AM.money(AM.received(b)))}</strong></div><p class="small muted">${t('youReceive')}</p>` : `<div class="d-flex justify-content-between mb-1"><span>${t('basePrice')}</span><span>${esc(AM.money(b.base))}</span></div><div class="d-flex justify-content-between mb-2"><span>${t('bookingFee', { pct: Math.round((b.feeRate || AM.FEE_RATE) * 100) })}</span><span>${esc(AM.money(b.fee))}</span></div>`) : ''}<div class="d-flex justify-content-between align-items-baseline"><span>${b.fee > 0 && !prov ? t('totalInclFee') : t('total')}</span><span class="price-big">${esc(AM.money(prov ? AM.received(b) : b.total))}</span></div>${prov ? '' : `<div class="paystate ${b.payment === 'paid' ? 'ok' : ''}"><strong>${esc(AM.payLabel(b))}</strong>${b.payment === 'open' && !prov && b.status === 'confirmed' ? `<a class="btn btn-primary btn-sm mt-2 w-100" href="#/pay/${esc(b.id)}">${t('payCompleteBtn')}</a>` : ''}</div>`}<p class="policy">${t('payAtProvider')} <a href="#/costs">${t('costsLink')}</a></p>
   ${prov ? `<hr><h3 class="h6">${t('bookedBy')}</h3><p class="mb-0">${esc(booker?.name || '—')}${booker?.company ? `<br>${esc(booker.company)}` : ''}<br>${booker?.email ? `<a href="mailto:${esc(booker.email)}">${esc(booker.email)}</a><br>` : ''}${b.phone ? `<a href="tel:${esc(b.phone.replace(/[^\d+]/g, ''))}">${esc(b.phone)}</a><br>` : ''}${esc(booker?.address || '')}</p>`
     : `<hr><a class="btn btn-outline-secondary w-100" href="mailto:${esc(p?.contactEmail || p?.email || '')}?subject=${encodeURIComponent(b.ref + ' – ' + AM.bookingTitle(b))}">${ic('mail')} ${t('contactProvider')}</a>${p?.phone ? `<a class="btn btn-outline-secondary w-100 mt-2" href="tel:${esc(p.phone.replace(/[^\d+]/g, ''))}">${ic('phone')} ${t('callProvider', { phone: esc(p.phone) })}</a>` : ''}`}</div></aside></div>`;
 }
@@ -191,7 +191,7 @@ function payHtml({ id }) {
   const guest = !b.user;
   return `<div id="pay-page" class="mw-52">${AM.pageHead(t('payNowTitle'), `${AM.bookingTitle(b)} · ${b.ref}`)}
   <div class="alert alert-info" role="note">${t('payDemoNote')}</div>
-  <section class="panel"><div class="d-flex justify-content-between align-items-baseline mb-3"><span>${t('total')}</span><span class="price-big">${esc(AM.money(b.total))}</span></div>
+  <section class="panel"><div class="d-flex justify-content-between align-items-baseline mb-3"><span>${t('total')}</span><span class="price-big">${esc(AM.money(b.total))}</span></div>${b.fee > 0 ? `<p class="small muted">${t('basePrice')} ${esc(AM.money(b.base))} + ${t('bookingFee', { pct: Math.round((b.feeRate || AM.FEE_RATE) * 100) })} ${esc(AM.money(b.fee))}</p>` : ''}
     <form id="pay-form" novalidate>
       <div class="mb-3"><label class="form-label" for="f-card">${t('payCard')}</label><input class="form-control" id="f-card" inputmode="numeric" autocomplete="off" placeholder="0000 0000 0000 0000"></div>
       <div class="pair mb-3"><div><label class="form-label" for="f-exp">${t('payExpiry')}</label><input class="form-control" id="f-exp" placeholder="MM/YY" autocomplete="off"></div><div><label class="form-label" for="f-cvc">${t('payCvc')}</label><input class="form-control" id="f-cvc" inputmode="numeric" autocomplete="off" placeholder="123"></div></div>

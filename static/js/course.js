@@ -22,7 +22,8 @@ function reviewsBlock(c) {
 }
 
 function phoneBlock(c) {
-  const p = AM.userById(c.owner); if (!p || !p.phone) return '';
+  const p = AM.userById(c.owner);
+  if (!p || !p.phone) return `<div class="book-phone"><div class="bp-title">${ic('phone')} ${t('helpline')}</div><p class="small muted mb-2">${t('helplineText')}</p><a class="btn btn-outline-secondary w-100" href="tel:${AM.HELPLINE.replace(/[^\d+]/g, '')}">${t('callProvider', { phone: AM.HELPLINE })}</a><div class="small muted mt-1">${t('helplineHours')}</div></div>`;
   return `<div class="book-phone"><div class="bp-title">${ic('phone')} ${t('bookByPhone')}</div><a class="btn btn-outline-secondary w-100" href="tel:${esc(p.phone.replace(/[^\d+]/g, ''))}">${t('callProvider', { phone: esc(p.phone) })}</a>${p.phoneHours ? `<div class="small muted mt-1">${t('phoneHours')}: ${esc(p.phoneHours)}</div>` : ''}</div>`;
 }
 function bookPanel(c) {
@@ -46,6 +47,7 @@ function bookPanel(c) {
       <div class="mb-3"><label class="form-label" for="f-phone">${guest ? t('yourPhone') : t('phone')} ${guest ? '<span class="req" aria-hidden="true">*</span>' : `<span class="muted fw-normal">(${t('optional')})</span>`}</label><input class="form-control" id="f-phone" name="phone" type="tel" value="${esc(u?.phone || '')}" autocomplete="tel" ${guest ? 'required' : ''}></div>
       ${guest ? `<div class="mb-3"><label class="form-label" for="f-gemail">${t('guestEmail')} <span class="muted fw-normal">(${t('optional')})</span></label><input class="form-control" id="f-gemail" name="email" type="email" autocomplete="email"></div>` : ''}
       <div class="mb-3"><label class="form-label" for="f-note">${t('noteToProvider')} <span class="muted fw-normal">(${t('optional')})</span></label><textarea class="form-control" id="f-note" name="note" rows="2" maxlength="400"></textarea><div class="form-text">${t('noHealthData')}</div></div>
+      <fieldset class="paychoice"><legend class="form-label">${t('payMethod')}</legend>${(guest ? [['site', 'paySite', 'paySiteHelp'], ['online', 'payOnline', 'payOnlineHelp']] : [['invoice', 'payInvoice', 'payInvoiceHelp'], ['online', 'payOnline', 'payOnlineHelp']]).map(([v, l, h], i) => `<label class="payopt"><input type="radio" name="pay" value="${v}" ${i === 0 ? 'checked' : ''}><span><strong>${t(l)}</strong><small>${t(h)}</small></span></label>`).join('')}<a class="small" href="#/costs" target="_blank">${t('costsLink')}</a></fieldset>
       <label class="form-check"><input class="form-check-input" type="checkbox" name="terms" required><span class="form-check-label">${t('acceptTerms')} <a href="#/terms" target="_blank">${t('terms')}</a></span></label>
     </div>
     <div class="book-foot"><div class="book-total"><span>${t('total')}</span><strong class="price-big" id="total">${esc(AM.money(0))}</strong></div><button class="btn btn-primary w-100" type="submit">${t('book')}</button><p class="policy">${t('cancelPolicy')}</p></div></form>
@@ -114,11 +116,12 @@ function submitBooking(c, form, count, dates) {
   if (guest && !phone) return AM.notify(t('phoneRequired'), 'error');
   if (guest && email && !/^\S+@\S+\.\S+$/.test(email)) return AM.notify(t('emailInvalid'), 'error');
   if (!form.terms.checked) return AM.notify(t('termsRequired'), 'error');
-  const b = { id: AM.uid(), ref: AM.refCode(), courseId: fresh.id, owner: fresh.owner, user: u ? u.id : null, ...(guest ? { guest: { name: names[0], phone, email } } : {}), title: fresh.title, location: fresh.location, venue: fresh.venue || '', startTime: fresh.startTime, duration: fresh.duration, dates: ds.sort(), attendees: names, phone, note: form.note.value.trim(), total: AM.totalFor(fresh, n, ds.length), status: 'confirmed', created: Date.now() };
+  const payPick = (form.querySelector('[name=pay]:checked') || {}).value || (guest ? 'site' : 'invoice');
+  const b = { payment: payPick === 'online' ? 'open' : payPick, id: AM.uid(), ref: AM.refCode(), courseId: fresh.id, owner: fresh.owner, user: u ? u.id : null, ...(guest ? { guest: { name: names[0], phone, email } } : {}), title: fresh.title, location: fresh.location, venue: fresh.venue || '', startTime: fresh.startTime, duration: fresh.duration, dates: ds.sort(), attendees: names, phone, note: form.note.value.trim(), total: AM.totalFor(fresh, n, ds.length), status: 'confirmed', created: Date.now() };
   state.bookings.push(b);
   if (u && b.phone && !u.phone) u.phone = b.phone;
   if (!AM.save()) { state.bookings.pop(); return; }
-  AM.notify(t('booked')); AM.go(`booking/${b.id}`);
+  AM.notify(t('booked')); AM.go(b.payment === 'open' ? `pay/${b.id}` : `booking/${b.id}`);
 }
 
 document.addEventListener('click', e => {

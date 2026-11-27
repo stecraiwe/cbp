@@ -49,8 +49,25 @@ function stats() {
   const l = own(), pub = l.filter(c => c.status !== 'draft'), up = l.flatMap(c => AM.upcomingDates(c).map(d => ({ c, d })));
   const booked = up.reduce((n, x) => n + AM.bookedCount(x.c.id, x.d), 0), cap = up.reduce((n, x) => n + (+x.c.capacity || 0), 0);
   const rev = state.bookings.filter(b => b.owner === AM.current().id && b.status === 'confirmed').reduce((n, b) => n + (+b.total || 0), 0);
-  const s = (n, label) => `<div class="stat"><span>${n}</span>${label}</div>`;
-  return `<div class="stats">${s(`${pub.length}<small> / ${l.length}</small>`, t('statPublished'))}${s(up.length, t('statSessions'))}${s(`${booked}<small> / ${cap}</small>`, t('statPlaces'))}${s(esc(AM.money(rev)), t('statRevenue'))}</div>`;
+  const s = (n, label, extra = '') => `<div class="stat"><span>${n}</span>${label}${extra}</div>`;
+  return `<div class="stats">${s(`${pub.length}<small> / ${l.length}</small>`, t('statPublished'))}${s(up.length, t('statSessions'))}${s(`${booked}<small> / ${cap}</small>`, t('statPlaces'))}${s(esc(AM.money(rev)), t('statRevenue'), `<small class="d-block muted">${t('afterFee', { n: (rev * 0.92).toFixed(2) })}</small>`)}</div>`;
+}
+
+/* provider home: what is coming up and who booked – instead of recommendations */
+function dashPanels() {
+  const mine = own().filter(c => (c.status || 'published') === 'published'), u = AM.current();
+  const sessions = mine.flatMap(c => AM.upcomingDates(c).map(d => ({ c, d }))).sort((a, b) => a.d.localeCompare(b.d) || (a.c.startTime || '').localeCompare(b.c.startTime || '')).slice(0, 4);
+  const next = sessions.length ? `<ul class="dash-list">${sessions.map(({ c, d }) => {
+    const b = AM.bookedCount(c.id, d), cap = +c.capacity || 0, full = cap > 0 && b >= cap;
+    return `<li><a class="dash-item" href="#/attendees/${esc(c.id)}"><span class="datestamp inline" aria-hidden="true"><b>${AM.parseYmd(d).getDate()}</b><span>${esc(AM.parseYmd(d).toLocaleDateString(AM.locale(), { month: 'short' }).replace('.', ''))}</span></span><span class="di-main"><strong>${esc(AM.tx(c, 'title'))}</strong><span class="muted small">${esc(AM.fmtDate(d, { weekday: 'long' }))} · ${esc(AM.timeRange(c))}</span></span><span class="di-side"><span class="small">${t('placesOfBooked', { b, c: cap })}</span>${full ? `<span class="badge text-bg-warning">${t('sessionFull')}</span>` : b === 0 ? `<span class="badge text-bg-secondary">${t('sessionEmpty')}</span>` : ''}</span></a></li>`;
+  }).join('')}</ul>` : `<p class="muted mb-0">${t('dashNoNext')}</p>`;
+  const latest = state.bookings.filter(b => b.owner === u.id).sort((a, b) => b.created - a.created).slice(0, 5);
+  const lat = latest.length ? `<ul class="dash-list">${latest.map(b => {
+    const who = AM.bookerOf(b), places = b.attendees.length * b.dates.length;
+    return `<li><a class="dash-item" href="#/booking/${esc(b.id)}"><span class="di-main"><strong>${esc(who ? who.name : '—')}${who && who.guest ? ` <span class="badge text-bg-secondary">${t('guest')}</span>` : ''}</strong><span class="muted small">${esc(AM.bookingTitle(b))} · ${b.dates.map(d => esc(AM.fmtDate(d))).join(', ')}</span></span><span class="di-side"><span class="small">${tn('nPlaces', places)}</span>${b.status === 'cancelled' ? `<span class="badge text-bg-secondary">${t('cancelled')}</span>` : ''}</span></a></li>`;
+  }).join('')}</ul><a class="btn btn-outline-secondary btn-sm mt-2" href="#/bookings">${t('dashAll')}</a>` : `<p class="muted mb-0">${t('dashNoLatest')}</p>`;
+  return `<div class="dash-grid"><section class="panel"><h2 class="h5">${t('dashNext')}</h2>${next}</section><section class="panel"><h2 class="h5">${t('dashLatest')}</h2>${lat}</section></div>
+  <details class="figures-help"><summary>${ic('chart')} ${t('figuresHelpTitle')}</summary><p>${t('figuresHelp')}</p></details>`;
 }
 
 function row(c) {
@@ -87,6 +104,8 @@ function manageHtml() {
     <div class="fgroup d-flex align-items-end"><button type="button" class="btn btn-outline-secondary w-100" data-clear="all">${t('reset')}</button></div></div>`;
   return `<div id="manage-page">${AM.pageHead(t('manage'), t('manageIntro'), `<a class="btn btn-primary" href="#/new-course">${ic('plus')} ${t('createCourse')}</a>`)}
   ${stats()}
+  ${dashPanels()}
+  <h2 class="h4 mt-4 mb-3">${t('courses')}</h2>
   <div class="searchbar mb-3"><div class="field-wrap">${ic('search')}<input class="form-control" id="mq" data-f="q" type="search" autocomplete="off" placeholder="${esc(t('searchManage'))}" aria-label="${esc(t('searchManage'))}" value="${esc(M.q)}"></div></div>
   ${AM.filterPanel('mfilters', inner, activeCount(), 'mb-3')}
   <div id="mhint" aria-live="polite"></div><div class="toolbar"><span class="result-count" id="mcount"></span></div><div id="mlist"></div>
@@ -98,9 +117,10 @@ function renderList() {
   const items = filtered();
   $('#mcount').textContent = tn('nCourses', items.length);
   $('#mlist').innerHTML = listHtml(items);
-  const pr = AM.priceRange(M.min, M.max), notes = [];
-  if (pr.swapped) notes.push(`<div class="alert alert-warning py-2" role="status">${t('priceReversed', { lo: pr.lo, hi: pr.hi })}</div>`);
-  if ((M.sort === 'priceAsc' || M.sort === 'priceDesc') && new Set(items.map(c => c.priceType === 'lump' ? 'l' : 'p')).size > 1) notes.push(`<div class="alert alert-info py-2" role="status">${t('priceSortHint')}</div>`);
+  const pr = AM.priceRange(M.min, M.max), notes = [], msg = pr.invalid ? t('priceError', { min: pr.lo, max: pr.hi }) : '';
+  if (pr.invalid) notes.push(`<div class="alert alert-danger py-2" role="alert">${esc(msg)}</div>`);
+  $$('[data-f=min],[data-f=max]').forEach(el => { el.classList.toggle('is-invalid', pr.invalid); el.setAttribute('aria-invalid', pr.invalid ? 'true' : 'false'); });
+  if ((M.sort === 'priceAsc' || M.sort === 'priceDesc') && new Set(items.map(AM.priceGroup)).size > 1) notes.push(`<div class="alert alert-info py-2" role="status">${t('priceSortHint')}</div>`);
   $('#mhint').innerHTML = notes.join('');
   const pill = $('#manage-page .filter-toggle .count-pill'), n = activeCount(); if (pill) { pill.textContent = n; pill.hidden = !n; }
 }

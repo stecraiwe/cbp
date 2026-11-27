@@ -38,4 +38,11 @@ Ohne Konto kann man als Gast buchen (Name + Telefonnummer, bis 4 Personen). Die 
 - Rechtstexte sind Vorlagen und müssen vor produktivem Einsatz geprüft und ergänzt werden (Impressum-Platzhalter).
 
 ## Struktur
-`static/js/`: `i18n.js` (Texte EN/DE), `core.js` (Daten, Hilfsfunktionen, Komponenten), `search.js`, `course.js`, `bookings.js`, `manage.js`, `account.js`, `app.js` (Navigation, Router). `static/app.css` (Design-System), `static/ui.css` (Seitenkomponenten), `static/theme.css` (Farben, Schrift [Figtree, lokal in `static/fonts/`], Hero – hier das Aussehen anpassen: Variablen oben in der Datei).
+`static/js/`: `i18n.js` (Texte EN/DE), `core.js` (Daten, Hilfsfunktionen, Komponenten), `search.js`, `course.js`, `bookings.js`, `manage.js`, `account.js`, `app.js` (Navigation, Router). `static/app.css` (Design-System), `static/ui.css` (Seitenkomponenten), `static/theme.css` (Farben, Textgrösse/Kontrast, Schrift [Figtree, lokal in `static/fonts/`], Hero – hier das Aussehen anpassen: Variablen oben in der Datei).
+
+## Neu in dieser Version
+- **Merkliste:** Herz-Schaltfläche mit Text («Merken»/«Gemerkt»), Hinweis-Meldung, Zähler im Menü und eigene Seite «Gemerkt».
+- **Rollen:** Anbieter sehen keine Empfehlungen oder Suche, sondern ein Dashboard (nächste Termine, neueste Buchungen, Erklärung der Zahlen).
+- **Zahlung:** Monatsrechnung (Standard für Mitglieder), Bezahlung beim Kurs (Gäste) oder Online-Zahlung als Platzhalter mit «Überspringen». Seite «Zahlung & Gebühren» (`#/costs`) erklärt Modell und Gebühren (beispielhaft, 8 % Anbietergebühr).
+- **Darstellung:** Schriftgrösse (Normal/Gross/Sehr gross), hoher Kontrast und mehr Abstand – über das «AA»-Symbol, die Einstellungen oder `#/display`. Wird getrennt von den App-Daten gespeichert.
+- **Prototyp-Hinweis** oben auf jeder Seite; Demo-Konten sind als reine Testkonten gekennzeichnet.

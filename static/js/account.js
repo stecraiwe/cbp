@@ -4,7 +4,7 @@
 const AM = window.AM, { $, $$, esc, t, tn, ic } = AM, state = AM.state;
 const MIN_PW = 8;
 
-const afterLogin = () => { const r = AM.returnTo; AM.returnTo = null; if (r && r.startsWith('#/') && !/^#\/(login|register)/.test(r)) location.hash = r; else AM.go('search'); };
+const afterLogin = () => { const r = AM.returnTo; AM.returnTo = null; if (r && r.startsWith('#/') && !/^#\/(login|register)/.test(r)) location.hash = r; else AM.go(AM.home()); };
 
 /* ---- login ---- */
 const demos = [['provider@activematch.demo', 'demoProvider'], ['provider2@activematch.demo', 'demoProvider2'], ['participant@activematch.demo', 'demoParticipant'], ['coordinator@activematch.demo', 'demoCoordinator']];
@@ -95,6 +95,7 @@ function settingsHtml() {
   <div class="settings-grid">
     <form id="settings-form" class="panel" novalidate>${account}<button class="btn btn-primary" type="submit">${t('saveSettings')}</button></form>
     <div class="settings-side">
+      <section class="panel mb-3"><h2 class="h5">${t('displayTitle')}</h2><p class="muted small">${t('displayIntro')}</p>${displayPanel()}</section>
       <form id="password-form" class="panel mb-3" novalidate><h2 class="h5">${t('changePassword')}</h2>
         ${AM.field(t('currentPassword'), 'current', '', 'password', true, 'autocomplete="current-password"')}${AM.field(t('newPassword'), 'password', '', 'password', true, `minlength="${MIN_PW}" autocomplete="new-password"`)}${AM.field(t('confirmPassword'), 'password2', '', 'password', true, 'autocomplete="new-password"')}
         <button class="btn btn-outline-secondary" type="submit">${t('changePassword')}</button></form>
@@ -178,6 +179,29 @@ document.addEventListener('click', e => {
   if (a.dataset.act === 'backup') AM.download('activematch-backup.json', 'application/json', JSON.stringify(state, null, 2));
   if (a.dataset.act === 'reset-demo') { if (confirm(t('confirmReset'))) { AM.resetAll(); AM.notify(t('resetDone')); AM.go('search'); } }
 });
+
+
+/* ---- display preferences (text size, contrast, spacing) ---- */
+function displayPanel() {
+  const p = AM.prefs(), size = (v, l) => `<button type="button" class="btn btn-outline-secondary size-opt size-${v} ${p.size === v ? 'active' : ''}" data-size="${v}" aria-pressed="${p.size === v}">${t(l)}</button>`;
+  const sw = (k, label, help) => `<label class="switch-row"><input class="form-check-input" type="checkbox" data-pref="${k}" ${p[k] ? 'checked' : ''}><span><strong>${t(label)}</strong><small>${t(help)}</small></span></label>`;
+  return `<div id="display-panel"><div class="mb-3"><div class="form-label" id="sz-l">${t('textSize')}</div><div class="size-row" role="group" aria-labelledby="sz-l">${size('normal', 'sizeNormal')}${size('large', 'sizeLarge')}${size('xl', 'sizeXL')}</div></div>
+    ${sw('contrast', 'highContrast', 'highContrastHelp')}${sw('space', 'roomySpacing', 'roomySpacingHelp')}
+    <div class="preview"><div class="small muted">${t('displayPreview')}</div><p class="mb-0">${t('displaySample')}</p></div></div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button[data-size]'); if (!b) return;
+  AM.setPrefs({ size: b.dataset.size }); AM.render(true);
+});
+document.addEventListener('change', e => {
+  const c = e.target.closest('input[data-pref]'); if (!c) return;
+  AM.setPrefs({ [c.dataset.pref]: c.checked }); AM.render(true);
+});
+AM.views.display = { public: true, title: () => t('displayTitle'), html: () => AM.pageHead(t('displayTitle'), t('displayIntro')) + `<div class="panel mw-52">${displayPanel()}</div>` };
+
+/* ---- payment & fees ---- */
+const costBlock = (h, b) => `<section class="panel cost-block"><h2 class="h5">${t(h)}</h2><p class="mb-0">${t(b)}</p></section>`;
+AM.views.costs = { public: true, title: () => t('costsTitle'), html: () => `<div class="mw-52">${AM.pageHead(t('costsTitle'), t('costsIntro'))}<div class="alert alert-info" role="note">${t('costsProto')}</div>${costBlock('costsH1', 'costsB1')}${costBlock('costsH2', 'costsB2')}${costBlock('costsH3', 'costsB3')}${costBlock('costsH4', 'costsB4')}</div>` };
 
 /* ---- legal pages ---- */
 const legal = k => ({ title: () => t(k), public: true, html: () => AM.pageHead(t(k)) + `<div class="panel mw-52 legal-text"><p>${t('legalIntro')}</p><p class="pre-line">${t(k === 'terms' ? 'termsText' : k === 'privacy' ? 'privacyText' : 'imprintText')}</p><p class="legal-warning">${t('legalNote')}</p></div>` });

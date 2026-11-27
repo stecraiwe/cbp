@@ -87,6 +87,8 @@ function html() {
   if (lastUid !== u.id) { lastUid = u.id; B = { ...DEF }; view = 'list'; page = 1; }
   const seg = (v, icon, label) => `<button type="button" class="btn btn-outline-secondary ${view === v ? 'active' : ''}" data-view="${v}" aria-pressed="${view === v}">${ic(icon)}<span>${label}</span></button>`;
   const courses = p ? [['', t('allCourses')], ...state.courses.filter(c => c.owner === u.id).map(c => [c.id, AM.tx(c, 'title')])] : null;
+  const mineAll = state.bookings.filter(b => b.owner === u.id && b.status === 'confirmed');
+  const summary = p ? `<p class="result-summary">${t('bookingsSummary', { b: mineAll.length, p: mineAll.reduce((n, b) => n + b.attendees.length * b.dates.length, 0) })}</p><details class="figures-help"><summary>${ic('chart')} ${t('figuresHelpTitle')}</summary><p>${t('figuresHelp')}</p></details>` : '';
   const inner = `<div class="filters-grid">
     ${AM.fSel(t('status'), 'status', [['all', t('all')], ['confirmed', t('confirmed')], ['cancelled', t('cancelled')]], B.status)}
     ${AM.fSel(t('when'), 'time', [['all', t('all')], ['upcoming', t('upcoming')], ['past', t('past')]], B.time)}
@@ -95,6 +97,7 @@ function html() {
     ${AM.fIn(t('dateFrom'), 'from', B.from, 'date')}${AM.fIn(t('dateTo'), 'to', B.to, 'date')}
     <div class="fgroup d-flex align-items-end"><button type="button" class="btn btn-outline-secondary w-100" data-clear="all">${t('reset')}</button></div></div>`;
   return `<div id="bookings-page">${AM.pageHead(t('bookings'), p ? t('bookingsProviderIntro') : t('bookingsIntro'), `<button type="button" class="btn btn-outline-secondary" data-act="ics-all">${ic('download')} ${t('exportCalendar')}</button>${p ? ` <button type="button" class="btn btn-outline-secondary" data-act="csv-bookings">${ic('download')} CSV</button>` : ''}`)}
+  ${summary}
   <div class="toolbar-row"><div class="searchbar"><div class="field-wrap">${ic('search')}<input class="form-control" id="bq" data-f="q" type="search" autocomplete="off" placeholder="${esc(t('searchBookings'))}" aria-label="${esc(t('searchBookings'))}" value="${esc(B.q)}"></div></div>
     <div class="seg" role="group" aria-label="${esc(t('view'))}">${seg('list', 'list', t('list'))}${seg('calendar', 'calendar', t('calendar'))}</div></div>
   ${AM.filterPanel('bfilters', inner, activeCount(), 'mb-3')}
@@ -144,8 +147,8 @@ document.addEventListener('click', e => {
   if (act === 'ics') { const b = state.bookings.find(x => x.id === a.dataset.id); if (b) AM.download(`${b.ref}.ics`, 'text/calendar', AM.icsFor([b])); }
   if (act === 'ics-all') { const l = mine().filter(b => b.status === 'confirmed' && b.dates.some(d => d >= AM.today())); if (!l.length) return AM.notify(t('nothingToExport'), 'error'); AM.download('activematch-bookings.ics', 'text/calendar', AM.icsFor(l, true)); }
   if (act === 'csv-bookings') {
-    const rows = [[t('reference'), t('course'), t('date'), t('status'), t('name'), t('email'), t('phone'), t('bookingPeople'), t('total')]];
-    mine().forEach(b => { const u = bookerOf(b); b.dates.forEach(d => rows.push([b.ref, b.title, d, t(b.status), u?.name || '', u?.email || '', b.phone || u?.phone || '', b.attendees.join('; '), b.total])); });
+    const rows = [[t('reference'), t('course'), t('date'), t('status'), t('name'), t('email'), t('phone'), t('bookingPeople'), t('total'), t('payment')]];
+    mine().forEach(b => { const u = bookerOf(b); b.dates.forEach(d => rows.push([b.ref, b.title, d, t(b.status), u?.name || '', u?.email || '', b.phone || u?.phone || '', b.attendees.join('; '), b.total, AM.payLabel(b)])); });
     AM.download('activematch-bookings.csv', 'text/csv', AM.csv(rows));
   }
   if (act === 'print') window.print();
@@ -176,9 +179,33 @@ function detailHtml({ id }) {
     ${row(t('bookedOn'), esc(new Date(b.created).toLocaleString(AM.locale(), { dateStyle: 'medium', timeStyle: 'short' })))}
     ${b.status === 'cancelled' && b.cancelledAt ? row(t('cancelledOn'), esc(new Date(b.cancelledAt).toLocaleString(AM.locale(), { dateStyle: 'medium', timeStyle: 'short' })) + ` (${b.cancelledBy === 'provider' ? t('byProvider') : t('byParticipant')})`) : ''}
   </dl></section></div>
-  <aside><div class="summary"><h2 class="h5 mb-3">${t('payment')}</h2>${perLine ? `<div class="d-flex justify-content-between small muted mb-1"><span>${esc(perLine)}</span></div>` : ''}<div class="d-flex justify-content-between align-items-baseline"><span>${t('total')}</span><span class="price-big">${esc(AM.money(b.total))}</span></div><p class="policy">${t('payAtProvider')}</p>
+  <aside><div class="summary"><h2 class="h5 mb-3">${t('payment')}</h2>${perLine ? `<div class="d-flex justify-content-between small muted mb-1"><span>${esc(perLine)}</span></div>` : ''}<div class="d-flex justify-content-between align-items-baseline"><span>${t('total')}</span><span class="price-big">${esc(AM.money(b.total))}</span></div><div class="paystate ${b.payment === 'paid' ? 'ok' : ''}"><strong>${esc(AM.payLabel(b))}</strong>${b.payment === 'open' && !prov && b.status === 'confirmed' ? `<a class="btn btn-primary btn-sm mt-2 w-100" href="#/pay/${esc(b.id)}">${t('payCompleteBtn')}</a>` : ''}</div><p class="policy">${t('payAtProvider')} <a href="#/costs">${t('costsLink')}</a></p>
   ${prov ? `<hr><h3 class="h6">${t('bookedBy')}</h3><p class="mb-0">${esc(booker?.name || '—')}${booker?.company ? `<br>${esc(booker.company)}` : ''}<br>${booker?.email ? `<a href="mailto:${esc(booker.email)}">${esc(booker.email)}</a><br>` : ''}${b.phone ? `<a href="tel:${esc(b.phone.replace(/[^\d+]/g, ''))}">${esc(b.phone)}</a><br>` : ''}${esc(booker?.address || '')}</p>`
     : `<hr><a class="btn btn-outline-secondary w-100" href="mailto:${esc(p?.contactEmail || p?.email || '')}?subject=${encodeURIComponent(b.ref + ' – ' + AM.bookingTitle(b))}">${ic('mail')} ${t('contactProvider')}</a>${p?.phone ? `<a class="btn btn-outline-secondary w-100 mt-2" href="tel:${esc(p.phone.replace(/[^\d+]/g, ''))}">${ic('phone')} ${t('callProvider', { phone: esc(p.phone) })}</a>` : ''}`}</div></aside></div>`;
 }
+/* ---- dummy online payment (prototype: nothing is charged, skipping is always possible) ---- */
+function payHtml({ id }) {
+  const b = state.bookings.find(x => x.id === id), u = AM.current();
+  const mayPay = b && ((u && b.user === u.id) || (!u && b.guest && !b.user));
+  if (!mayPay || b.payment !== 'open' || b.status !== 'confirmed') return AM.pageHead(t('payNowTitle')) + AM.empty(t('payBookingNeeded'), 'check', `<a class="btn btn-primary btn-sm" href="#/${b ? 'booking/' + esc(b.id) : AM.home()}">${t('bookings')}</a>`);
+  const guest = !b.user;
+  return `<div id="pay-page" class="mw-52">${AM.pageHead(t('payNowTitle'), `${AM.bookingTitle(b)} · ${b.ref}`)}
+  <div class="alert alert-info" role="note">${t('payDemoNote')}</div>
+  <section class="panel"><div class="d-flex justify-content-between align-items-baseline mb-3"><span>${t('total')}</span><span class="price-big">${esc(AM.money(b.total))}</span></div>
+    <form id="pay-form" novalidate>
+      <div class="mb-3"><label class="form-label" for="f-card">${t('payCard')}</label><input class="form-control" id="f-card" inputmode="numeric" autocomplete="off" placeholder="0000 0000 0000 0000"></div>
+      <div class="pair mb-3"><div><label class="form-label" for="f-exp">${t('payExpiry')}</label><input class="form-control" id="f-exp" placeholder="MM/YY" autocomplete="off"></div><div><label class="form-label" for="f-cvc">${t('payCvc')}</label><input class="form-control" id="f-cvc" inputmode="numeric" autocomplete="off" placeholder="123"></div></div>
+      <button class="btn btn-primary w-100 mb-2" type="submit">${t('payNowBtn', { n: esc(Number(b.total).toFixed(2)) })}</button>
+      <button class="btn btn-outline-secondary w-100" type="button" data-act="pay-skip">${t(guest ? 'paySkipGuest' : 'paySkip')}</button>
+    </form></section></div>`;
+}
+function payMount({ id }) {
+  const b = state.bookings.find(x => x.id === id); if (!b) return;
+  const done = (status, msg) => { b.payment = status; AM.save(); AM.notify(msg); AM.go(`booking/${b.id}`); };
+  const f = $('#pay-form'); if (!f) return;
+  f.onsubmit = e => { e.preventDefault(); done('paid', t('payDone')); };
+  $('[data-act=pay-skip]', f).onclick = () => done(b.user ? 'invoice' : 'site', t('paySkipped'));
+}
+AM.views.pay = { public: true, title: () => t('payNowTitle'), html: payHtml, mount: payMount };
 AM.views.booking = { public: true, title: a => { const b = state.bookings.find(x => x.id === a.id); return b ? b.ref : t('bookings'); }, html: detailHtml, };
 })();

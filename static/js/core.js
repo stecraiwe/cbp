@@ -196,9 +196,14 @@ const fmtLong = d => parseYmd(d).toLocaleDateString(locale(), { weekday: 'short'
 const endTime = (start, dur) => { if (!isTime(start)) return ''; const [h, m] = start.split(':').map(Number), tot = h * 60 + m + (+dur || 0); return `${pad(Math.floor(tot / 60) % 24)}:${pad(tot % 60)}`; };
 const timeRange = c => isTime(c.startTime) ? `${c.startTime}–${endTime(c.startTime, c.duration)}` : '';
 const money = n => `CHF ${(+n || 0).toFixed(2)}`;
-const priceLabel = c => (+c.price) === 0 ? t('freeOfCharge') : `${money(c.price)} <small>${c.priceType === 'lump' ? t('lump') : t('per')}</small>`;
+const priceLabel = c => (+c.price) === 0 ? t('freeOfCharge') : c.priceType === 'lump' ? `${money(c.price)} <small>${t('lump')}</small>` : `${money(c.price)} <small>${t('per')}</small>`;
+const isProvider = () => { const u = current(); return !!u && u.role === 'provider'; };
+const home = () => isProvider() ? 'manage' : 'search';
+const favCount = () => { const u = current(); return u ? state.favorites.filter(f => f.user === u.id).length : 0; };
+const PAY = { invoice: 'payStatusInvoice', site: 'payStatusSite', paid: 'payStatusPaid', open: 'payStatusOpen' };
+const payLabel = b => t(PAY[b.payment] || 'payStatusSite');
 const initials = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
-Object.assign(AM, { t, tn, locale, fmtDate, fmtLong, endTime, timeRange, money, priceLabel, initials, totalFor });
+Object.assign(AM, { isProvider, home, favCount, payLabel, t, tn, locale, fmtDate, fmtLong, endTime, timeRange, money, priceLabel, initials, totalFor });
 
 /* ---------- translated content (courses, provider profiles, category names) ----------
    An object keeps its base text (o.title …) plus o.i18n = { de: { title, description, venue }, en: { … } }.
@@ -250,11 +255,11 @@ Object.assign(AM, { tx, txAll, catLabel, catNames, catLabels, i18nTabs, readI18n
 const priceGroup = c => (+c.price) === 0 ? 0 : (c.priceType === 'lump' ? 2 : 1);
 const cmpPrice = (a, b, desc) => { const rank = g => desc ? [2, 0, 1][g] : g; return (rank(priceGroup(a)) - rank(priceGroup(b))) || (desc ? b.price - a.price : a.price - b.price); };
 const priceRange = (min, max) => {
-  let lo = min === '' || min == null || isNaN(+min) ? null : +min, hi = max === '' || max == null || isNaN(+max) ? null : +max, swapped = false;
-  if (lo !== null && hi !== null && lo > hi) { [lo, hi] = [hi, lo]; swapped = true; }
-  return { lo, hi, swapped };
+  const lo = min === '' || min == null || isNaN(+min) ? null : +min, hi = max === '' || max == null || isNaN(+max) ? null : +max;
+  /* minimum above maximum is an input error: the range is flagged and not applied */
+  return { lo, hi, invalid: lo !== null && hi !== null && lo > hi };
 };
-const priceInRange = (c, r) => !((r.lo !== null && +c.price < r.lo) || (r.hi !== null && +c.price > r.hi));
+const priceInRange = (c, r) => r.invalid || !((r.lo !== null && +c.price < r.lo) || (r.hi !== null && +c.price > r.hi));
 Object.assign(AM, { priceGroup, cmpPrice, priceRange, priceInRange });
 
 /* ---------- notifications ---------- */
@@ -393,10 +398,11 @@ const stars = (avg, n, showNum = true) => {
   const full = Math.round(avg);
   return `<span class="rating" title="${avg.toFixed(1)} / 5"><span class="stars" aria-hidden="true">${'★'.repeat(full)}<span class="off">${'★'.repeat(5 - full)}</span></span> ${showNum ? `<span class="num">${avg.toFixed(1)}</span> <span class="muted">(${n})</span>` : ''}<span class="visually-hidden">${t('ratingOutOf', { avg: avg.toFixed(1) })}</span></span>`;
 };
+const favInner = (on, labeled) => ic('heart', on ? 'filled' : '') + ` <span class="lbl${labeled ? '' : ' pill-lbl'}">${t(on ? 'favSaved' : 'favSave')}</span>`;
 const favBtn = (type, id, cls = '', labeled = false) => {
+  if (isProvider()) return '';   /* providers manage courses, they do not save them */
   const on = isFav(type, id), label = on ? t('removeFavourite') : t('addFavourite');
-  const inner = ic('heart', on ? 'filled' : '') + (labeled ? ` <span class="lbl">${t(on ? 'favSaved' : 'favSave')}</span>` : '');
-  const btn = `<button type="button" class="${labeled ? 'btn btn-outline-secondary fav-labeled' : 'fav-btn'} ${on ? 'on' : ''}" data-act="fav" data-type="${type}" data-id="${esc(id)}" aria-pressed="${on}" aria-label="${esc(label)}" title="${esc(label)}">${inner}</button>`;
+  const btn = `<button type="button" class="${labeled ? 'btn btn-outline-secondary fav-labeled' : 'fav-btn'} ${on ? 'on' : ''}" data-act="fav" data-type="${type}" data-id="${esc(id)}" aria-pressed="${on}" aria-label="${esc(label)}" title="${esc(label)}">${favInner(on, labeled)}</button>`;
   return labeled ? btn : `<span class="fav-form ${cls}">${btn}</span>`;
 };
 function availability(c) {
@@ -473,8 +479,11 @@ document.addEventListener('click', e => {
   $$(`[data-act="fav"][data-type="${b.dataset.type}"][data-id="${CSS.escape(b.dataset.id)}"]`).forEach(x => {
     x.classList.toggle('on', on); x.setAttribute('aria-pressed', on);
     const l = on ? t('removeFavourite') : t('addFavourite'); x.title = l; x.setAttribute('aria-label', l);
-    x.innerHTML = ic('heart', on ? 'filled' : '') + (x.classList.contains('fav-labeled') ? ` <span class="lbl">${t(on ? 'favSaved' : 'favSave')}</span>` : '');
+    x.innerHTML = favInner(on, x.classList.contains('fav-labeled'));
+    if (on) { x.classList.remove('pop'); void x.offsetWidth; x.classList.add('pop'); }
   });
+  notify(on ? t('favAdded') : t('favRemoved'));
+  AM.refreshNav && AM.refreshNav();
   document.dispatchEvent(new CustomEvent('am:favs'));
 });
 

@@ -42,7 +42,7 @@ function registerHtml() {
     ${AM.field(t('password'), 'password', '', 'password', true, `minlength="${MIN_PW}" autocomplete="new-password"`)}${AM.field(t('confirmPassword'), 'password2', '', 'password', true, 'autocomplete="new-password"')}
     <div id="role-extra">${roleExtra('participant')}</div>
     <label class="form-check mb-3"><input class="form-check-input" type="checkbox" name="terms" required><span class="form-check-label">${t('acceptTerms')} <a href="#/terms" target="_blank">${t('terms')}</a> · <a href="#/privacy" target="_blank">${t('privacy')}</a></span></label>
-    <button class="btn btn-primary w-100" type="submit">${t('register')}</button></form>
+    <p class="demo-note" role="note">${t('demoRegisterNote')}</p><button class="btn btn-primary w-100" type="submit">${t('register')}</button></form>
   <div class="auth-links"><span>${t('haveAccount')} <a href="#/login">${t('login')}</a></span></div></div></div>`;
 }
 function registerMount() {

@@ -164,6 +164,7 @@ function detailHtml({ id }) {
   const row = (k, v) => `<div class="kv"><dt>${k}</dt><dd>${v}</dd></div>`;
   const fresh = Date.now() - b.created < 120000 && b.status === 'confirmed' && !prov;
   return `<div class="crumbs"><a href="#/bookings">${t('bookings')}</a>${ic('right')}<span>${esc(b.ref)}</span></div>
+  <div class="alert alert-warning" role="note">${t('demoBookingDetail')}</div>
   ${b.guest && !b.user && !prov ? `<div class="alert alert-info d-print-none">${t('guestBookingNote')}</div>` : ''}
   ${fresh ? `<div class="alert alert-success d-flex gap-2 align-items-center">${ic('check')} <div><strong>${t('bookingConfirmedTitle')}</strong> ${t('bookingConfirmedText')}</div></div>` : ''}
   <div class="page-head"><div><h1>${esc(AM.bookingTitle(b))}</h1><p><span class="badge ${b.status === 'confirmed' ? 'text-bg-success' : 'text-bg-danger'}">${t(b.status)}</span> · ${t('reference')} <strong class="num">${esc(b.ref)}</strong></p></div>

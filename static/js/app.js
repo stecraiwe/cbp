@@ -6,13 +6,13 @@ const AM = window.AM, { $, $$, esc, t, ic } = AM, state = AM.state;
 /* ---- theme ---- */
 const prefersDark = () => window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches;
 const theme = () => state.theme || (prefersDark() ? 'dark' : 'light');
-const applyTheme = () => { document.documentElement.dataset.bsTheme = theme(); const m = $('meta[name=theme-color]'); if (m) m.content = theme() === 'dark' ? '#0b120e' : '#163f31'; };
+const applyTheme = () => { document.documentElement.dataset.bsTheme = theme(); const m = $('meta[name=theme-color]'); if (m) m.content = theme() === 'dark' ? '#1f1814' : '#fffaf5'; };
 
 /* ---- route helpers ---- */
 const parseHash = () => {
   const raw = decodeURIComponent((location.hash || '').replace(/^#\/?/, '')).split('?')[0];
   const [name, ...rest] = raw.split('/');
-  return { name: name || 'search', id: rest[0] || '' };
+  return { name: name || AM.home(), id: rest[0] || '' };
 };
 /* display preferences (text size, contrast, spacing) live outside the app data so resets and restores keep them */
 const PREF_KEY = 'activematch.display';
@@ -21,7 +21,7 @@ AM.setPrefs = patch => { try { localStorage.setItem(PREF_KEY, JSON.stringify({ .
 AM.applyPrefs = () => { const p = AM.prefs(), r = document.documentElement; r.dataset.size = p.size; r.dataset.contrast = p.contrast ? 'high' : 'normal'; r.dataset.space = p.space ? 'roomy' : 'normal'; };
 AM.HELPLINE = '+41 44 000 00 00';
 AM.applyPrefs();
-const GROUP = { favourites: 'favourites', pay: 'bookings', costs: '', display: '', search: 'search', course: 'search', provider: 'search', bookings: 'bookings', booking: 'bookings', manage: 'manage', 'new-course': 'manage', edit: 'manage', attendees: 'manage', settings: 'settings', profile: 'settings' };
+const GROUP = { home: 'home', credits: '', favourites: 'favourites', pay: 'bookings', costs: '', display: '', search: 'search', course: 'search', provider: 'search', bookings: 'bookings', booking: 'bookings', manage: 'manage', 'new-course': 'manage', edit: 'manage', attendees: 'manage', settings: 'settings', profile: 'settings' };
 const newBookings = () => { const u = AM.current(); if (!u || u.role !== 'provider') return 0; return state.bookings.filter(b => b.owner === u.id && b.status === 'confirmed' && b.created > (u.bookingsSeenAt || 0)).length; };
 
 /* ---- shell ---- */
@@ -30,7 +30,7 @@ function renderShell() {
   const prov = !!u && u.role === 'provider', fc = AM.favCount();
   /* role-specific menu: providers get their management tools, everyone else gets discovery */
   const links = prov ? [['manage', t('manage'), 'grid'], ['bookings', t('bookings'), 'calendar']]
-    : [['search', t('search'), 'search'], ...(u ? [['favourites', t('favNav'), 'heart'], ['bookings', t('bookings'), 'calendar']] : [])];
+    : [['home', t('home'), 'home'], ['search', t('search'), 'search'], ...(u ? [['favourites', t('favNav'), 'heart'], ['bookings', t('bookings'), 'calendar']] : [])];
   const badge = (p) => p === 'bookings' && n ? `<span class="count">${n}</span>` : p === 'favourites' && fc ? `<span class="count fav-count">${fc}</span>` : '';
   const brand = $('.brand'); if (brand) brand.setAttribute('href', '#/' + AM.home());
 
@@ -53,14 +53,14 @@ function renderShell() {
       <div class="pref-row"><span>${t('appearance')}</span><button type="button" class="btn btn-sm btn-outline-secondary" data-act="theme">${ic(dark ? 'sun' : 'moon')} ${esc(themeLabel)}</button></div>
     </div>
     <ul class="sidenav">${u ? `<li><button type="button" data-act="logout">${ic('logout')}<span>${t('logout')}</span></button></li>` : `<li><a href="#/login">${ic('login')}<span>${t('login')}</span></a></li><li><a href="#/register">${ic('user')}<span>${t('register')}</span></a></li>`}</ul>
-    <div class="sidebar-legal"><a href="#/costs">${t('costsTitle')}</a><a href="#/terms">${t('terms')}</a><a href="#/privacy">${t('privacy')}</a><a href="#/imprint">${t('imprint')}</a></div>`;
+    <div class="sidebar-legal"><a href="#/costs">${t('costsTitle')}</a><a href="#/terms">${t('terms')}</a><a href="#/privacy">${t('privacy')}</a><a href="#/imprint">${t('imprint')}</a><a href="#/credits">${t('credits')}</a></div>`;
 
   $('#menu-btn').setAttribute('aria-label', t('menu'));
   $('#sidebar-title').textContent = 'ActiveMatch';
   $('#sidebar-close').setAttribute('aria-label', t('close'));
   $('#footer-body').innerHTML = `<div class="foot-brand"><strong>ActiveMatch</strong><span>${t('footerTagline')}</span></div>
     <div class="foot-help"><strong>${ic('phone')} ${t('helpline')}</strong><a href="tel:${AM.HELPLINE.replace(/[^\d+]/g, '')}">${AM.HELPLINE}</a><span>${t('helplineHours')}</span></div>
-    <nav class="foot-links" aria-label="Info"><a href="#/costs">${t('costsTitle')}</a><a href="#/display">${t('displayTitle')}</a><a href="#/terms">${t('terms')}</a><a href="#/privacy">${t('privacy')}</a><a href="#/imprint">${t('imprint')}</a></nav>`;
+    <nav class="foot-links" aria-label="Info"><a href="#/costs">${t('costsTitle')}</a><a href="#/display">${t('displayTitle')}</a><a href="#/terms">${t('terms')}</a><a href="#/privacy">${t('privacy')}</a><a href="#/imprint">${t('imprint')}</a><a href="#/credits">${t('credits')}</a></nav>`;
   const pb = $('#proto'); if (pb) pb.textContent = t('protoBanner');
   $('#skip').textContent = t('skipToContent');
 }
@@ -74,7 +74,7 @@ AM.render = function (keepScroll) {
   let { name, id } = parseHash();
   const u = AM.current();
   if (name === 'courses') { location.replace('#/search'); return; }
-  if (AM.isProvider() && (name === 'search' || (name === 'provider' && id !== u.id))) { location.replace('#/manage'); return; }
+  if (AM.isProvider() && (name === 'search' || name === 'home' || (name === 'provider' && id !== u.id))) { location.replace('#/manage'); return; }
   if (name === 'logout') { state.current = null; AM.save(); location.replace('#/search'); return; }
   const v = AM.views[name];
   if (v && v.redirect) { location.replace('#/' + v.redirect); return; }
@@ -137,7 +137,7 @@ document.addEventListener('click', e => {
   if (e.target.closest('#sidebar a[href^="#/"]')) closeMenu();
   if (!a) return;
   if (a.dataset.act === 'theme') { state.theme = theme() === 'dark' ? 'light' : 'dark'; AM.save(); applyTheme(); renderShell(); }
-  if (a.dataset.act === 'logout') { state.current = null; AM.save(); closeMenu(); AM.notify(t('loggedOut')); AM.go('search'); }
+  if (a.dataset.act === 'logout') { state.current = null; AM.save(); closeMenu(); AM.notify(t('loggedOut')); AM.go('home'); }
   if (a.dataset.act === 'skip') { const m = $('#main'); m.focus(); m.scrollIntoView(); }
 });
 document.addEventListener('change', e => { if (e.target.id === 'lang') switchLang(e.target.value); });

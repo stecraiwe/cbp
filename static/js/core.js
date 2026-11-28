@@ -206,7 +206,7 @@ const timeRange = c => isTime(c.startTime) ? `${c.startTime}–${endTime(c.start
 const money = n => `CHF ${(+n || 0).toFixed(2)}`;
 const priceLabel = c => (+c.price) === 0 ? t('freeOfCharge') : c.priceType === 'lump' ? `${money(c.price)} <small>${t('lump')}</small>` : `${money(c.price)} <small>${t('per')}</small>`;
 const isProvider = () => { const u = current(); return !!u && u.role === 'provider'; };
-const home = () => isProvider() ? 'manage' : 'search';
+const home = () => isProvider() ? 'manage' : 'home';
 const favCount = () => { const u = current(); return u ? state.favorites.filter(f => f.user === u.id).length : 0; };
 const PAY = { invoice: 'payStatusInvoice', site: 'payStatusSite', paid: 'payStatusPaid', open: 'payStatusOpen' };
 const payLabel = b => t(PAY[b.payment] || 'payStatusSite');
@@ -357,7 +357,18 @@ function cover(seedStr) {
   const svg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 200' preserveAspectRatio='xMidYMid slice'><rect width='320' height='200' fill='${sky}'/><circle cx='${sx}' cy='${sy}' r='24' fill='${sun}'/><path d='M0 ${f1} C70 ${f1 - 38} 130 ${f1 - 30} 190 ${f1 - 6} S290 ${f1 - 40} 320 ${f1 - 12} V200 H0Z' fill='${far}'/><path d='M0 ${f2 + 30} C80 ${f2 - 6} 170 ${f2 + 8} 240 ${f2 + 20} S300 ${f2 + 8} 320 ${f2 + 14} V200 H0Z' fill='${near}'/>${tree(tx, f2 + 36, 1)}${tree(tx + 26, f2 + 40, .75)}${tree(tx - 24, f2 + 40, .6)}</svg>`;
   return 'data:image/svg+xml,' + encodeURIComponent(svg);
 }
-const imagesOf = o => (o.images && o.images.length) ? o.images : [cover(o.id)];
+/* stock photos (static/img) used whenever a course or provider has no uploaded pictures */
+const IMG = 'static/img/';
+const DEMO_PHOTOS = { c1: 'c1', c2: 'c2', c3: 'c3', c4: 'c4', c5: 'c5', c6: 'c6', c7: 'c7', c8: 'c8', c9: 'c9', c10: 'c10', 'demo-provider': 'provider-1', 'demo-provider-2': 'provider-2' };
+const CAT_PHOTOS = { movement: 'movement', bewegung: 'movement', sport: 'movement', 'creative workshops': 'creative', 'kreativ-workshops': 'creative', 'kreative workshops': 'creative', kreativ: 'creative', creative: 'creative', arts: 'arts', art: 'arts', kunst: 'arts', music: 'music', musik: 'music', social: 'social', geselligkeit: 'social', soziales: 'social', gemeinschaft: 'social', health: 'health', gesundheit: 'health', mind: 'mind', geist: 'mind', digital: 'digital', nature: 'nature', natur: 'nature', dance: 'dance', tanz: 'dance', tanzen: 'dance' };
+const photoKey = cat => CAT_PHOTOS[String(cat || '').trim().toLowerCase()] || Object.values((state.catTr || {})[cat] || {}).map(x => CAT_PHOTOS[String(x).trim().toLowerCase()]).find(Boolean);
+const categoryPhoto = cat => IMG + 'cat-' + (photoKey(cat) || 'default') + '.jpg';
+function stockPhoto(o) {
+  if (DEMO_PHOTOS[o.id]) return IMG + DEMO_PHOTOS[o.id] + '.jpg';
+  const cats = o.categories || o.activities || [];
+  return categoryPhoto(cats.find(photoKey) || cats[0]);
+}
+const imagesOf = o => (o.images && o.images.length) ? o.images : [stockPhoto(o)];
 const coverOf = o => imagesOf(o)[0];
 const MAX_IMAGES = 6;
 function readImage(file, max = 1100, quality = .8) {
@@ -376,7 +387,7 @@ function readImage(file, max = 1100, quality = .8) {
   });
 }
 const validImg = s => typeof s === 'string' && /^data:image\/(png|jpe?g|webp|gif);base64,/.test(s);
-Object.assign(AM, { cover, imagesOf, coverOf, readImage, validImg, MAX_IMAGES });
+Object.assign(AM, { cover, categoryPhoto, imagesOf, coverOf, readImage, validImg, MAX_IMAGES });
 
 /* ---------- files ---------- */
 function download(name, mime, text) { const blob = new Blob([text], { type: mime }), url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 500); }

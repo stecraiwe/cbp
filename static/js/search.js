@@ -190,6 +190,9 @@ function renderResults() {
 const accToggle = () => `<label class="quick-toggle" for="ff-acc"><input class="form-check-input" type="checkbox" id="ff-acc" data-f="acc" ${F.acc ? 'checked' : ''}>${ic('accessible')}<span class="qt-text"><strong>${t('onlyAccessible')}</strong><small>${t('accessibleHint')}</small></span></label>`;
 
 function html() {
+  /* deep links from the home page: #/search?cat=Music or #/search?q=yoga */
+  const qs = location.hash.split('?')[1] || '';
+  if (qs) { const p = new URLSearchParams(qs); F = { ...DEF, cat: p.get('cat') || '', q: p.get('q') || '', acc: p.get('acc') === '1' }; pageC = pageP = 1; mode = 'courses'; history.replaceState(null, '', '#/search'); }
   const n = activeCount();
   return `<div id="search-page"><section class="hero"><span class="sun" aria-hidden="true"></span><div class="inner"><span class="hero-eyebrow">${esc(t('heroEyebrow'))}</span><h1>${esc(t('searchTitle'))}</h1><p>${esc(t('searchIntro'))}</p>
   <div class="searchbar" role="search"><div class="field-wrap">${ic('search')}<input class="form-control" id="q" data-f="q" type="search" autocomplete="off" placeholder="${esc(t('searchPlaceholder'))}" value="${esc(F.q)}" aria-label="${esc(t('searchPlaceholder'))}"></div><button type="button" class="btn btn-primary" id="searchbtn">${t('find')}</button></div>

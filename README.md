@@ -30,6 +30,17 @@ Ohne Konto kann man als Gast buchen (Name + Telefonnummer, bis 4 Personen). Die 
 - Kategorien: Namen pro Sprache im Kursformular, unter *Kurse verwalten → Kategorienamen* und bei den Aktivitäten im Anbieterprofil.
 - Neue Oberflächensprache: in `core.js` zu `LANGS` hinzufügen und in `i18n.js` jedem Eintrag einen weiteren Text anhängen.
 
+## Studentisches Projekt
+- Banner auf jeder Seite (EN/DE): studentisches Hochschulprojekt, nur Demonstration, keine echte Buchungsplattform, keine echten Buchungen oder Zahlungen.
+- AGB, Datenschutz und Impressum beschreiben das Projekt als studentische Demo (ohne Namen/Hochschule). Hinweise zusätzlich im Buchungsformular, auf der Buchungsbestätigung, bei der Registrierung und auf der Zahlungsseite.
+- Seite «Bildnachweise» (`#/credits`) mit allen Fotos, Quellen und dem Hinweis, dass die abgebildeten Personen nichts mit dem Projekt zu tun haben.
+
+## Design (warm) & Fotos
+- **Startseite** (`#/home`, `static/js/home.js`): Willkommensbereich mit Foto und Suche, Hinweis «Barrierefreie Kurse» (öffnet die Suche mit «Nur barrierefrei»), Kategorien mit Fotos, kommende Kurse, «So funktioniert es», Zielgruppen. Anbieter landen weiterhin direkt auf ihrem Dashboard.
+- **Farben** in `static/warm.css` (wird nach `theme.css` geladen): Terrakotta, Honig, Salbeigrün auf Creme – hell, dunkel und hoher Kontrast. Schrift (Figtree), Logo und alle Darstellungs-Einstellungen bleiben aus `theme.css`.
+- **Fotos** in `static/img/` (Unsplash, frei nutzbar unter der Unsplash-Lizenz, Quellen in `static/img/CREDITS.md`). Kurse/Anbieter ohne eigene Bilder zeigen automatisch ein Foto passend zur Kategorie.
+- Bildnachweise: `#/credits`. Direktlinks in die Suche: `#/search?cat=Music`, `#/search?q=yoga`, `#/search?acc=1`.
+
 ## Grenzen (ohne Backend)
 - Alle Daten liegen im `localStorage` dieses Browsers (`activematch.v4`; Daten der Vorversion `v3` werden automatisch übernommen). Sie werden nicht mit anderen Geräten/Besuchern geteilt. Bitte regelmässig **Einstellungen → Vollständige Sicherung** nutzen.
 - Keine echte Authentifizierung: Passwörter liegen im Klartext lokal im Browser. Nur Demo-Passwörter verwenden.
@@ -38,7 +49,7 @@ Ohne Konto kann man als Gast buchen (Name + Telefonnummer, bis 4 Personen). Die 
 - Rechtstexte sind Vorlagen und müssen vor produktivem Einsatz geprüft und ergänzt werden (Impressum-Platzhalter).
 
 ## Struktur
-`static/js/`: `i18n.js` (Texte EN/DE), `core.js` (Daten, Hilfsfunktionen, Komponenten), `search.js`, `course.js`, `bookings.js`, `manage.js`, `account.js`, `app.js` (Navigation, Router). `static/app.css` (Design-System), `static/ui.css` (Seitenkomponenten), `static/theme.css` (Farben, Textgrösse/Kontrast, Schrift [Figtree, lokal in `static/fonts/`], Hero – hier das Aussehen anpassen: Variablen oben in der Datei).
+`static/js/`: `i18n.js` (Texte EN/DE), `core.js` (Daten, Hilfsfunktionen, Komponenten), `search.js`, `home.js`, `course.js`, `bookings.js`, `manage.js`, `account.js`, `app.js` (Navigation, Router). `static/app.css` (Design-System), `static/ui.css` (Seitenkomponenten), `static/theme.css` (Grundfarben, Textgrösse/Kontrast, Schrift [Figtree, lokal in `static/fonts/`], Hero – hier das Aussehen anpassen: Variablen oben in der Datei).
 
 ## Neu in dieser Version
 - **Merkliste:** Herz-Schaltfläche mit Text («Merken»/«Gemerkt»), Hinweis-Meldung, Zähler im Menü und eigene Seite «Gemerkt».
